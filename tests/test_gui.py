@@ -317,4 +317,15 @@ class PreviewSpacingTests(unittest.TestCase):
         self.assertEqual(window.status_label.geometry().x(),
                          left - 1)
         self.assertEqual(window.log.geometry().x(), left - 1)
+        # Visible right edges flush the same way: Destination
+        # box and log end together, Start and Cancel run 1px
+        # wider so their inset borders land on the same line.
+        def right(widget):
+            return widget.geometry().x() + widget.geometry().width()
+        self.assertEqual(right(window.log),
+                         right(window.destination_box))
+        self.assertEqual(right(window.start_button),
+                         right(window.destination_box) + 1)
+        self.assertEqual(right(window.cancel_button),
+                         right(window.destination_box) + 1)
         window.close()

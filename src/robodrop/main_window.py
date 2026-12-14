@@ -310,7 +310,7 @@ class MainWindow(QMainWindow):
         self.log = LogView()
 
         boxes = QHBoxLayout()
-        boxes.setContentsMargins(4, 0, 0, 0)
+        boxes.setContentsMargins(4, 0, 1, 0)
         boxes.addWidget(self.source_box, 1)
         boxes.addWidget(self.destination_box, 1)
 
@@ -342,7 +342,12 @@ class MainWindow(QMainWindow):
         # 20 so its indicator (inset 4 inside the widget) lands
         # flush with the Source box edge at 24. The other rows
         # carry the difference as their own left margin.
-        layout.setContentsMargins(20, 24, 24, 24)
+        # Right margin is 23 for the mirror reason: the Start
+        # and Cancel button borders sit a pixel inside their
+        # widgets, so those rows run 1px wider and their
+        # visible edges land flush with the Destination box
+        # and log edges, which carry a 1px right margin.
+        layout.setContentsMargins(20, 24, 23, 24)
         layout.setSpacing(16)
         layout.addLayout(boxes, 3)
         # The preview line belongs with the checkboxes under it,
@@ -351,14 +356,14 @@ class MainWindow(QMainWindow):
         preview_controls.setContentsMargins(0, 0, 0, 0)
         preview_controls.setSpacing(2)
         preview_row = QHBoxLayout()
-        preview_row.setContentsMargins(4, 0, 0, 0)
+        preview_row.setContentsMargins(4, 0, 1, 0)
         preview_row.addWidget(self.preview_label)
         preview_controls.addLayout(preview_row)
         preview_controls.addLayout(controls)
         layout.addLayout(preview_controls)
         layout.addLayout(status_row)
         log_row = QHBoxLayout()
-        log_row.setContentsMargins(3, 0, 0, 0)
+        log_row.setContentsMargins(3, 0, 1, 0)
         log_row.addWidget(self.log)
         layout.addLayout(log_row, 2)
 
