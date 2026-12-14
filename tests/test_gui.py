@@ -270,3 +270,11 @@ class UpdateLabelTests(unittest.TestCase):
         window._on_update_checked(None)
         self.assertEqual(window.update_label.text(), "")
         window.close()
+
+
+class LogStyleTests(unittest.TestCase):
+    def test_log_has_uniform_border_no_bottom_underline(self):
+        from robodrop.main_window import LogView
+        log = LogView()
+        self.assertIn("border: 1px solid", log.styleSheet())
+        log.close()

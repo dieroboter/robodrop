@@ -7,7 +7,8 @@ from datetime import date
 from PySide6.QtCore import (QEvent, QPoint, QProcess, QSettings,
                             Qt, QThread)
 from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence,
-                           QPainter, QPen, QPixmap, QPolygon)
+                           QPainter, QPalette, QPen, QPixmap,
+                           QPolygon)
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QLineEdit,
@@ -238,6 +239,12 @@ class LogView(QPlainTextEdit):
         super().__init__(parent)
         self.setReadOnly(True)
         self.setPlaceholderText("Files being copied will appear here.")
+        # Qt's Windows 11 style draws a text box with a strong
+        # bottom underline, which shows as a white line under the
+        # log in dark mode. A plain uniform border instead.
+        border = self.palette().color(QPalette.Mid).name()
+        self.setStyleSheet(
+            f"QPlainTextEdit {{ border: 1px solid {border}; }}")
         self._follow = True
         self.verticalScrollBar().valueChanged.connect(self._on_scroll)
 
