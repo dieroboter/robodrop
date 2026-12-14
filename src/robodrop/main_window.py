@@ -244,7 +244,7 @@ class LogView(QPlainTextEdit):
         # log in dark mode. A plain uniform border instead.
         border = self.palette().color(QPalette.Mid).name()
         self.setStyleSheet(
-            f"QPlainTextEdit {{ border: 1px solid {border}; }}")
+            f"QPlainTextEdit {{ border: 5px solid {border}; }}")
         self._follow = True
         self.verticalScrollBar().valueChanged.connect(self._on_scroll)
 
