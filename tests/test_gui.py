@@ -307,4 +307,14 @@ class PreviewSpacingTests(unittest.TestCase):
         self.assertLessEqual(
             abs(window.status_label.geometry().center().y()
                 - window.cancel_button.geometry().center().y()), 1)
+        # Visible left edges flush with the Source box: the
+        # checkbox indicator inset and the status/log pixel
+        # are pulled back out.
+        left = window.source_box.geometry().x()
+        self.assertEqual(window.preview_label.geometry().x(), left)
+        self.assertEqual(window.make_new_folder.geometry().x(),
+                         left - 4)
+        self.assertEqual(window.status_label.geometry().x(),
+                         left - 1)
+        self.assertEqual(window.log.geometry().x(), left - 1)
         window.close()

@@ -319,6 +319,7 @@ class MainWindow(QMainWindow):
         self.make_new_folder.setFixedHeight(row_height)
         self.move_checkbox.setFixedHeight(row_height)
         controls = QHBoxLayout()
+        controls.setContentsMargins(-4, 0, 0, 0)
         controls.addWidget(self.make_new_folder, 0, Qt.AlignVCenter)
         controls.addWidget(self.move_checkbox, 0, Qt.AlignVCenter)
         controls.addStretch(1)
@@ -332,6 +333,7 @@ class MainWindow(QMainWindow):
         self.status_label.setAlignment(
             Qt.AlignLeft | Qt.AlignVCenter)
         status_row = QHBoxLayout()
+        status_row.setContentsMargins(-1, 0, 0, 0)
         status_row.addWidget(self.status_label, 1, Qt.AlignVCenter)
         status_row.addWidget(self.cancel_button, 0, Qt.AlignVCenter)
 
@@ -348,7 +350,10 @@ class MainWindow(QMainWindow):
         preview_controls.addLayout(controls)
         layout.addLayout(preview_controls)
         layout.addLayout(status_row)
-        layout.addWidget(self.log, 2)
+        log_row = QHBoxLayout()
+        log_row.setContentsMargins(-1, 0, 0, 0)
+        log_row.addWidget(self.log)
+        layout.addLayout(log_row, 2)
 
         central = QWidget()
         central.setLayout(layout)
