@@ -130,7 +130,9 @@ class DropBox(QFrame):
         self.browse_button.setStyleSheet(
             "QPushButton { background: #b8b8b8; color: #000000; "
             "border: none; border-left: 1px solid #808080; "
-            "padding: 6px 0; }")
+            "padding: 6px 0; }"
+            "QPushButton:hover { background: #a3a3a3; }"
+            "QPushButton:pressed { background: #8f8f8f; }")
         self.browse_button.setFixedWidth(44)
         self.browse_button.setFixedHeight(
             self.path_edit.sizeHint().height())

@@ -349,6 +349,8 @@ class BrowseButtonTests(unittest.TestCase):
                 box.width() - 86)
             self.assertEqual(box.browse_button.height(),
                              box.path_edit.height())
+            self.assertIn("QPushButton:hover",
+                          box.browse_button.styleSheet())
         with patch.object(mw.QFileDialog, "getExistingDirectory",
                           return_value="/tmp") as dialog:
             window.source_box.browse_button.click()
