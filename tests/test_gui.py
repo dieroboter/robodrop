@@ -329,3 +329,29 @@ class PreviewSpacingTests(unittest.TestCase):
         self.assertEqual(right(window.cancel_button),
                          right(window.destination_box) + 1)
         window.close()
+
+
+class BrowseButtonTests(unittest.TestCase):
+    def test_browse_button_sets_path_and_keeps_row_length(self):
+        from unittest.mock import patch
+        import robodrop.main_window as mw
+        window = MainWindow()
+        window.resize(1280, 697)
+        window.show()
+        app.processEvents()
+        for box in (window.source_box, window.destination_box):
+            self.assertEqual(box.browse_button.text(), "...")
+            # Field + button together span the same length the
+            # field alone used to: box width minus the 40px
+            # margins and 3px frame border on each side.
+            self.assertEqual(
+                box.path_edit.width() + box.browse_button.width(),
+                box.width() - 86)
+            self.assertEqual(box.browse_button.height(),
+                             box.path_edit.height())
+        with patch.object(mw.QFileDialog, "getExistingDirectory",
+                          return_value="/tmp") as dialog:
+            window.source_box.browse_button.click()
+        dialog.assert_called_once()
+        self.assertEqual(window.source_box.path_edit.text(), "/tmp")
+        window.close()

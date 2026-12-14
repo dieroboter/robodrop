@@ -6,10 +6,11 @@ a Start button.
 
 ## Usage
 
-1. Drag a folder onto the Source box, or paste its path. Pasting a
-   folder copied in Explorer works too, and so does Explorer's
-   "Copy as path" (the quotes are stripped automatically).
-2. Drag or paste the destination folder onto the Destination box.
+1. Drag a folder onto the Source box, paste its path, or click
+   "..." to pick it in Explorer. Pasting a folder copied in
+   Explorer works too, and so does Explorer's "Copy as path"
+   (the quotes are stripped automatically).
+2. Set the destination folder the same way.
 3. Leave "Make new folder?" checked to copy into a new folder named
    after the source folder inside the destination. Source
    `C:\Users\admin\Music` plus destination `D:\Backup` copies

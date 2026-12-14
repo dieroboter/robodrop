@@ -10,7 +10,8 @@ from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence,
                            QPainter, QPalette, QPen, QPixmap,
                            QPolygon)
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout,
+    QApplication, QCheckBox, QFileDialog, QFrame, QGridLayout,
+    QHBoxLayout,
     QLabel, QLineEdit,
     QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
     QSizePolicy, QVBoxLayout,
@@ -118,23 +119,54 @@ class DropBox(QFrame):
         self.label.setMinimumWidth(0)
         self.label.setStyleSheet("color: #000000; background: transparent;")
 
+        self._title = title
         self.path_edit = QLineEdit(self)
         self.path_edit.setPlaceholderText("Drop or paste a folder path")
         self.path_edit.setStyleSheet(PATH_STYLE)
         self.path_edit.setAcceptDrops(True)
         self.path_edit.textChanged.connect(lambda _t: self._on_change())
 
+        self.browse_button = QPushButton("...", self)
+        self.browse_button.setStyleSheet(
+            "QPushButton { background: #b8b8b8; color: #000000; "
+            "border: none; border-left: 1px solid #808080; "
+            "padding: 6px 0; }")
+        self.browse_button.setFixedWidth(44)
+        self.browse_button.setFixedHeight(
+            self.path_edit.sizeHint().height())
+        self.browse_button.setAcceptDrops(True)
+        self.browse_button.clicked.connect(self._browse)
+
         # The label is centered in the whole box, with the path
-        # field overlaid along the bottom edge.
+        # field and its browse button overlaid along the bottom
+        # edge. The button takes its width out of the field, so
+        # the row keeps the length the field alone used to have.
+        path_row = QHBoxLayout()
+        path_row.setContentsMargins(0, 0, 0, 0)
+        path_row.setSpacing(0)
+        path_row.addWidget(self.path_edit, 1)
+        path_row.addWidget(self.browse_button)
         layout = QGridLayout(self)
         layout.setContentsMargins(40, 30, 40, 40)
+        layout.setSpacing(0)
         layout.addWidget(self.label, 0, 0)
-        layout.addWidget(self.path_edit, 0, 0, Qt.AlignBottom)
+        layout.addLayout(path_row, 0, 0, Qt.AlignBottom)
         self.path_edit.raise_()
+        self.browse_button.raise_()
         self.setMinimumHeight(300)
 
-        for widget in (self.label, self.path_edit):
+        for widget in (self.label, self.path_edit,
+                       self.browse_button):
             widget.installEventFilter(self)
+
+    def _browse(self):
+        start = self.path()
+        if not start or not _is_dir(start):
+            start = ""
+        folder = QFileDialog.getExistingDirectory(
+            self, f"Select {self._title} folder", start)
+        if folder:
+            self.set_path(folder)
 
     def path(self):
         normalized = core.normalize_path(self.path_edit.text())
@@ -207,7 +239,7 @@ class DropBox(QFrame):
 
     def mousePressEvent(self, event):
         # Clicking the box puts the cursor in the path field, ready
-        # for a paste. There is no browse dialog by design.
+        # for a paste.
         self.path_edit.setFocus()
         super().mousePressEvent(event)
 
