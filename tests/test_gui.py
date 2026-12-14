@@ -218,6 +218,8 @@ class LaunchTests(unittest.TestCase):
         window = create_window(app)
         app.processEvents()
         self.assertTrue(window.windowState() & Qt.WindowMaximized)
+        # The anti-white-flash reveal must leave the window visible.
+        self.assertEqual(window.windowOpacity(), 1.0)
         window.close()
 
 
