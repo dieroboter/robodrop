@@ -278,3 +278,15 @@ class LogStyleTests(unittest.TestCase):
         log = LogView()
         self.assertIn("border: 3px solid", log.styleSheet())
         log.close()
+
+
+class PreviewSpacingTests(unittest.TestCase):
+    def test_preview_close_to_checkboxes(self):
+        window = MainWindow()
+        window.resize(1280, 697)
+        window.show()
+        app.processEvents()
+        gap = (window.make_new_folder.geometry().top()
+               - window.preview_label.geometry().bottom())
+        self.assertLessEqual(gap, 8)
+        window.close()

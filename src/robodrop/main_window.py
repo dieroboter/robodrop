@@ -328,8 +328,14 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(24, 24, 24, 24)
         layout.setSpacing(16)
         layout.addLayout(boxes, 3)
-        layout.addWidget(self.preview_label)
-        layout.addLayout(controls)
+        # The preview line belongs with the checkboxes under it,
+        # so the gap between them is tighter than the rest.
+        preview_controls = QVBoxLayout()
+        preview_controls.setContentsMargins(0, 0, 0, 0)
+        preview_controls.setSpacing(4)
+        preview_controls.addWidget(self.preview_label)
+        preview_controls.addLayout(controls)
+        layout.addLayout(preview_controls)
         layout.addLayout(status_row)
         layout.addWidget(self.log, 2)
 
