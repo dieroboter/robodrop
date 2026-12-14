@@ -1,11 +1,13 @@
 """RoboDrop main window: two drop boxes, checkboxes, log, Start/Cancel."""
+import ctypes
 import locale
 import os
 import re
+import threading
 from datetime import date
 
 from PySide6.QtCore import (QEvent, QPoint, QProcess, QSettings,
-                            Qt, QThread)
+                            Qt)
 from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence,
                            QPainter, QPalette, QPen, QPixmap,
                            QPolygon)
@@ -86,6 +88,21 @@ def _exists(path):
     return os.path.exists(path) or os.path.exists(_long_path(path))
 
 
+def _output_encoding():
+    """Encoding robocopy writes redirected stdout in.
+
+    On Windows that is the OEM codepage (cp437/cp850/...), not
+    the ANSI codepage locale.getpreferredencoding() returns;
+    decoding with ANSI garbles non-ASCII file names in the log.
+    """
+    if os.name == "nt":
+        try:
+            return f"cp{ctypes.windll.kernel32.GetOEMCP()}"
+        except Exception:
+            pass
+    return locale.getpreferredencoding(False) or "utf-8"
+
+
 def _folder_from_mime(mime):
     """The single local folder in drag/paste data, or None."""
     if not mime.hasUrls():
@@ -125,6 +142,9 @@ class DropBox(QFrame):
         self.path_edit.setStyleSheet(PATH_STYLE)
         self.path_edit.setAcceptDrops(True)
         self.path_edit.textChanged.connect(lambda _t: self._on_change())
+        self.path_edit.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.path_edit.customContextMenuRequested.connect(
+            self._path_context_menu)
 
         self.browse_button = QPushButton("...", self)
         self.browse_button.setStyleSheet(
@@ -174,9 +194,12 @@ class DropBox(QFrame):
         normalized = core.normalize_path(self.path_edit.text())
         windows_absolute = bool(
             re.match(r"^[A-Za-z]:[\\/]|^\\\\", normalized))
-        if normalized and not windows_absolute and not os.path.isabs(normalized):
-            # Typed relative paths resolve against the working
-            # directory, which is what robocopy would do.
+        if normalized and not windows_absolute:
+            # Typed relative and root-relative ("\Backup") paths
+            # resolve against the working directory, which is
+            # what robocopy would do. os.path.isabs() alone is
+            # not the test: on Windows it calls "\Backup"
+            # absolute even though it has no drive letter.
             normalized = core.normalize_path(os.path.abspath(normalized))
         return normalized
 
@@ -202,6 +225,18 @@ class DropBox(QFrame):
             return False
         self.set_path(folder)
         return True
+
+    def _context_paste(self):
+        if not self.paste_from_clipboard():
+            self.path_edit.paste()
+
+    def _path_context_menu(self, pos):
+        menu = self.path_edit.createStandardContextMenu()
+        for action in menu.actions():
+            if "Paste" in action.text():
+                action.triggered.disconnect()
+                action.triggered.connect(self._context_paste)
+        menu.exec(self.path_edit.mapToGlobal(pos))
 
     def paste_from_clipboard(self):
         mime = QApplication.clipboard().mimeData()
@@ -272,6 +307,9 @@ class LogView(QPlainTextEdit):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setReadOnly(True)
+        # Cap the log so a copy of hundreds of thousands of
+        # files does not keep every line in memory.
+        self.setMaximumBlockCount(20000)
         self.setPlaceholderText("Files being copied will appear here.")
         # Qt's Windows 11 style draws a text box with a strong
         # bottom underline, which shows as a white line under the
@@ -422,13 +460,26 @@ class MainWindow(QMainWindow):
         today = date.today().isoformat()
         if already_checked_today(settings, today):
             return
-        mark_checked_today(settings, today)
-        self._update_checker = UpdateChecker()
-        self._update_thread = QThread(self)
-        self._update_checker.moveToThread(self._update_thread)
-        self._update_thread.started.connect(self._update_checker.run)
-        self._update_checker.finished.connect(self._on_update_checked)
-        self._update_checker.finished.connect(self._update_thread.quit)
+        # A daemon thread, not a QThread child of the window:
+        # closing during the fetch must not destroy a running
+        # QThread (Qt aborts) or wait out the network timeout.
+        # The checker is unparented and kept alive by the thread
+        # closure; if the window is gone when it emits, Qt drops
+        # the queued call to the destroyed receiver.
+        checker = UpdateChecker()
+        self._update_checker = checker
+
+        def _done(result):
+            # Only a completed check counts for today; offline
+            # or timed out means the next launch retries.
+            if result:
+                mark_checked_today(settings, today)
+            self._on_update_checked(result)
+            checker.deleteLater()
+
+        checker.finished.connect(_done)
+        self._update_thread = threading.Thread(
+            target=checker.run, daemon=True)
         self._update_thread.start()
 
     def _on_update_checked(self, result) -> None:
@@ -479,10 +530,11 @@ class MainWindow(QMainWindow):
                 self, "RoboDrop",
                 f"The source folder does not exist:\n{source}")
             return
-        if _is_file(final):
+        if _is_file(destination) or _is_file(final):
+            bad = destination if _is_file(destination) else final
             QMessageBox.warning(
                 self, "RoboDrop",
-                f"The destination already exists as a file:\n{final}")
+                f"The destination already exists as a file:\n{bad}")
             return
         drive = os.path.splitdrive(destination)[0]
         if drive and not os.path.isdir(drive + os.sep):
@@ -538,7 +590,7 @@ class MainWindow(QMainWindow):
             lines, self._output_buffer = parts, b""
         else:
             lines, self._output_buffer = parts[:-1], parts[-1]
-        encoding = locale.getpreferredencoding(False) or "utf-8"
+        encoding = _output_encoding()
         for raw in lines:
             line = core.clean_log_line(raw.decode(encoding, errors="replace"))
             if line is None:
@@ -550,13 +602,20 @@ class MainWindow(QMainWindow):
                     "Started", "Options")):
                 self.status_label.setText(stripped[:140])
 
-    def _finished(self, exit_code, _exit_status):
+    def _finished(self, exit_code, exit_status):
+        if self._process is not None:
+            self._output_buffer += bytes(
+                self._process.readAllStandardOutput())
         self._drain_output(final=True)
         self._set_running_ui(False)
         self._process = None
         if self._cancelled:
             self.status_label.setText("Cancelled.")
             self.log.append_line("Cancelled.")
+            return
+        if exit_status == QProcess.CrashExit:
+            self.status_label.setText(
+                "Failed. Robocopy crashed - see the log.")
             return
         _success, message = core.exit_status(exit_code, self._move_running)
         self.status_label.setText(message)
@@ -585,7 +644,11 @@ class MainWindow(QMainWindow):
             if answer != QMessageBox.Yes:
                 event.ignore()
                 return
-            self._cancelled = True
-            self._process.kill()
-            self._process.waitForFinished(3000)
+            # The transfer may have finished on its own while
+            # the dialog was open; _finished() sets _process
+            # to None, and there is nothing left to kill.
+            if self._process is not None:
+                self._cancelled = True
+                self._process.kill()
+                self._process.waitForFinished(3000)
         super().closeEvent(event)

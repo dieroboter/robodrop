@@ -66,6 +66,17 @@ class ValidateTests(unittest.TestCase):
         _final, error = core.validate(r"C:\Music", "C:\\", True)
         self.assertIsNotNone(error)
 
+    def test_unc_share_root_into_itself_blocked(self):
+        # A bare share root has no root component in ntpath, so
+        # commonpath() used to raise and the check passed.
+        self.assertTrue(core.is_same_or_inside(
+            r"\\server\share\backup", r"\\server\share"))
+        self.assertTrue(core.is_same_or_inside(
+            "\\\\server\\share\\", r"\\server\share"))
+        _final, error = core.validate(
+            r"\\server\share", r"\\server\share\backup", False)
+        self.assertIsNotNone(error)
+
     def test_normal_case_passes(self):
         final, error = core.validate(
             r"C:\Users\samue\Music\Music", r"D:\copy", True)

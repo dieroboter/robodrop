@@ -208,10 +208,6 @@ class RunTests(unittest.TestCase):
             window.close()
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class LaunchTests(unittest.TestCase):
     def test_opens_maximized(self):
         from robodrop.__main__ import create_window
@@ -355,5 +351,72 @@ class BrowseButtonTests(unittest.TestCase):
                           return_value="/tmp") as dialog:
             window.source_box.browse_button.click()
         dialog.assert_called_once()
-        self.assertEqual(window.source_box.path_edit.text(), "/tmp")
+        self.assertEqual(window.source_box.path_edit.text(),
+                         os.path.normpath("/tmp"))
         window.close()
+
+
+class GeminiReportRegressionTests(unittest.TestCase):
+    def test_close_yes_after_transfer_finished(self):
+        # Robocopy finishes while the close dialog is open:
+        # _finished() sets _process to None, then Yes must not
+        # call kill() on it.
+        from PySide6.QtGui import QCloseEvent
+        window = MainWindow()
+        window._process = object()
+
+        def finish_then_yes(*_a, **_k):
+            window._process = None
+            return QMessageBox.Yes
+
+        original = QMessageBox.question
+        QMessageBox.question = staticmethod(finish_then_yes)
+        try:
+            window.closeEvent(QCloseEvent())
+        finally:
+            QMessageBox.question = original
+        window.close()
+
+    def test_destination_existing_as_file_blocked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = os.path.join(tmp, "Music")
+            os.makedirs(source)
+            destination = os.path.join(tmp, "notes.txt")
+            with open(destination, "w") as f:
+                f.write("x")
+            window = MainWindow()
+            window.source_box.set_path(source)
+            window.destination_box.set_path(destination)
+            warned = []
+            original = QMessageBox.warning
+            QMessageBox.warning = staticmethod(
+                lambda *a, **k: warned.append(a))
+            try:
+                window._start()
+            finally:
+                QMessageBox.warning = original
+            self.assertEqual(len(warned), 1)
+            self.assertIsNone(window._process)
+            window.close()
+
+    def test_context_paste_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(tmp)])
+            QApplication.clipboard().setMimeData(mime)
+            window = MainWindow()
+            window.destination_box._context_paste()
+            self.assertEqual(window.destination_box.path(),
+                             os.path.normpath(tmp))
+            window.close()
+
+    def test_log_capped(self):
+        self.assertEqual(LogView().maximumBlockCount(), 20000)
+
+    def test_output_encoding_is_str(self):
+        from robodrop.main_window import _output_encoding
+        self.assertIsInstance(_output_encoding(), str)
+
+
+if __name__ == "__main__":
+    unittest.main()

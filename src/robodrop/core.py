@@ -76,6 +76,14 @@ def _comparison_key(path):
     mod = _path_module(path)
     normalized = normalize_path(path)
     if mod is ntpath:
+        drive, root, _tail = ntpath.splitroot(normalized)
+        if drive.startswith("\\\\") and not root:
+            # A bare UNC share root ("\\server\share") has no
+            # root component, so commonpath() against paths under
+            # it raises ValueError and the inside-source check
+            # silently passes. Give it the trailing separator
+            # its children have.
+            normalized += "\\"
         return ntpath.normcase(normalized)
     return os.path.normcase(normalized)
 
