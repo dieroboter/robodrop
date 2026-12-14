@@ -1,0 +1,430 @@
+"""RoboDrop main window: two drop boxes, checkboxes, log, Start/Cancel."""
+import locale
+import os
+import re
+
+from PySide6.QtCore import QEvent, QProcess, Qt
+from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence,
+                           QPainter, QPixmap)
+from PySide6.QtWidgets import (
+    QApplication, QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout,
+    QWidget,
+)
+
+from . import core
+
+BOX_STYLE = "QFrame#dropBox { background: #808080; border: 3px solid transparent; }"
+BOX_DRAG_STYLE = "QFrame#dropBox { background: #909090; border: 3px solid #222222; }"
+PATH_STYLE = ("QLineEdit { background: #b8b8b8; color: #000000; "
+              "border: none; padding: 6px 10px; }")
+
+
+def _drawn_icon():
+    """Two gray boxes on white, drawn in code (no icon file needed)."""
+    pixmap = QPixmap(256, 256)
+    pixmap.fill(QColor("white"))
+    painter = QPainter(pixmap)
+    painter.setPen(Qt.NoPen)
+    painter.setBrush(QColor("#808080"))
+    painter.drawRect(16, 48, 104, 160)
+    painter.drawRect(136, 48, 104, 160)
+    painter.end()
+    return QIcon(pixmap)
+
+
+def _long_path(path):
+    """Long-path prefixed form, so existence checks work past
+    the 260-character limit robocopy itself does not have."""
+    if path.startswith("\\\\?\\"):
+        return path
+    if path.startswith("\\\\"):
+        return "\\\\?\\UNC\\" + path[2:]
+    if len(path) >= 3 and path[1] == ":" and path[2] in "\\/":
+        return "\\\\?\\" + path
+    return path
+
+
+def _is_dir(path):
+    return os.path.isdir(path) or os.path.isdir(_long_path(path))
+
+
+def _is_file(path):
+    return os.path.isfile(path) or os.path.isfile(_long_path(path))
+
+
+def _exists(path):
+    return os.path.exists(path) or os.path.exists(_long_path(path))
+
+
+def _folder_from_mime(mime):
+    """The single local folder in drag/paste data, or None."""
+    if not mime.hasUrls():
+        return None
+    urls = [u for u in mime.urls() if u.isLocalFile()]
+    if len(urls) != 1:
+        return None
+    path = urls[0].toLocalFile()
+    return path if _is_dir(path) else None
+
+
+class DropBox(QFrame):
+    """A big gray box: drop a folder, paste, or type a path."""
+
+    def __init__(self, title, on_change, parent=None):
+        super().__init__(parent)
+        self.setObjectName("dropBox")
+        self.setStyleSheet(BOX_STYLE)
+        self.setAcceptDrops(True)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self._on_change = on_change
+
+        self.label = QLabel(title, self)
+        self.label.setAlignment(Qt.AlignCenter)
+        self.label.setStyleSheet("color: #000000; background: transparent;")
+
+        self.path_edit = QLineEdit(self)
+        self.path_edit.setPlaceholderText("Drop or paste a folder path")
+        self.path_edit.setStyleSheet(PATH_STYLE)
+        self.path_edit.setAcceptDrops(True)
+        self.path_edit.textChanged.connect(lambda _t: self._on_change())
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(40, 30, 40, 40)
+        layout.addStretch(1)
+        layout.addWidget(self.label)
+        layout.addStretch(1)
+        layout.addWidget(self.path_edit)
+        self.setMinimumHeight(300)
+
+        for widget in (self.label, self.path_edit):
+            widget.installEventFilter(self)
+
+    def path(self):
+        normalized = core.normalize_path(self.path_edit.text())
+        windows_absolute = bool(
+            re.match(r"^[A-Za-z]:[\\/]|^\\\\", normalized))
+        if normalized and not windows_absolute and not os.path.isabs(normalized):
+            # Typed relative paths resolve against the working
+            # directory, which is what robocopy would do.
+            normalized = core.normalize_path(os.path.abspath(normalized))
+        return normalized
+
+    def set_path(self, path):
+        self.path_edit.setText(core.normalize_path(path))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # Scale the big label with the box, like the concept drawing.
+        divisor = 6 if len(self.label.text()) <= 6 else 9
+        size = max(28, min(110, self.width() // divisor))
+        font = QFont(self.label.font())
+        font.setPixelSize(size)
+        self.label.setFont(font)
+
+    def _set_drag_highlight(self, on):
+        self.setStyleSheet(BOX_DRAG_STYLE if on else BOX_STYLE)
+
+    def handle_drop_mime(self, mime):
+        folder = _folder_from_mime(mime)
+        if folder is None:
+            return False
+        self.set_path(folder)
+        return True
+
+    def paste_from_clipboard(self):
+        mime = QApplication.clipboard().mimeData()
+        if self.handle_drop_mime(mime):
+            return True
+        if mime.hasText():
+            text = core.clean_pasted_path(mime.text())
+            if text:
+                self.set_path(text)
+                return True
+        return False
+
+    def dragEnterEvent(self, event):
+        if _folder_from_mime(event.mimeData()) is not None:
+            self._set_drag_highlight(True)
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragLeaveEvent(self, event):
+        self._set_drag_highlight(False)
+        super().dragLeaveEvent(event)
+
+    def dropEvent(self, event):
+        self._set_drag_highlight(False)
+        if self.handle_drop_mime(event.mimeData()):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def keyPressEvent(self, event):
+        if event.matches(QKeySequence.Paste):
+            if self.paste_from_clipboard():
+                event.accept()
+                return
+        super().keyPressEvent(event)
+
+    def mousePressEvent(self, event):
+        # Clicking the box puts the cursor in the path field, ready
+        # for a paste. There is no browse dialog by design.
+        self.path_edit.setFocus()
+        super().mousePressEvent(event)
+
+    def eventFilter(self, watched, event):
+        if event.type() == QEvent.DragEnter:
+            self.dragEnterEvent(event)
+            return True
+        if event.type() == QEvent.DragLeave:
+            self._set_drag_highlight(False)
+            return True
+        if event.type() == QEvent.Drop:
+            self.dropEvent(event)
+            return True
+        if (watched is self.path_edit and event.type() == QEvent.KeyPress
+                and event.matches(QKeySequence.Paste)):
+            # Paste a folder copied in Explorer, or a quoted path.
+            if self.paste_from_clipboard():
+                return True
+        return super().eventFilter(watched, event)
+
+
+class LogView(QPlainTextEdit):
+    """Read-only log that auto-scrolls, pausing when scrolled up."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setReadOnly(True)
+        self.setPlaceholderText("Files being copied will appear here.")
+        self._follow = True
+        self.verticalScrollBar().valueChanged.connect(self._on_scroll)
+
+    def _on_scroll(self, value):
+        bar = self.verticalScrollBar()
+        self._follow = value >= bar.maximum() - 4
+
+    def append_line(self, line):
+        follow = self._follow
+        self.appendPlainText(line)
+        if follow:
+            bar = self.verticalScrollBar()
+            bar.setValue(bar.maximum())
+            self._follow = True
+
+
+class MainWindow(QMainWindow):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("RoboDrop")
+        self.setWindowIcon(_drawn_icon())
+        self.setMinimumSize(900, 640)
+
+        # Injectable for tests; the real run uses robocopy.exe.
+        self.robocopy_program = "robocopy.exe"
+        self.robocopy_args_prefix = []
+
+        self._process = None
+        self._cancelled = False
+        self._move_running = False
+        self._output_buffer = b""
+
+        self.source_box = DropBox("Source", self._refresh_preview)
+        self.destination_box = DropBox("Destination", self._refresh_preview)
+
+        self.preview_label = QLabel("")
+        self.make_new_folder = QCheckBox("Make new folder")
+        self.make_new_folder.setChecked(True)
+        self.move_checkbox = QCheckBox("Move?")
+        self.make_new_folder.toggled.connect(lambda _c: self._refresh_preview())
+        self.move_checkbox.toggled.connect(lambda _c: self._refresh_preview())
+
+        self.start_button = QPushButton("Start")
+        self.start_button.setMinimumWidth(220)
+        self.start_button.clicked.connect(self._start)
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setEnabled(False)
+        self.cancel_button.clicked.connect(self._cancel)
+
+        self.status_label = QLabel("Ready")
+        self.log = LogView()
+
+        boxes = QHBoxLayout()
+        boxes.addWidget(self.source_box, 1)
+        boxes.addWidget(self.destination_box, 1)
+
+        controls = QHBoxLayout()
+        controls.addWidget(self.make_new_folder)
+        controls.addWidget(self.move_checkbox)
+        controls.addStretch(1)
+        controls.addWidget(self.start_button)
+
+        status_row = QHBoxLayout()
+        status_row.addWidget(self.status_label, 1)
+        status_row.addWidget(self.cancel_button)
+
+        layout = QVBoxLayout()
+        layout.setContentsMargins(24, 24, 24, 24)
+        layout.setSpacing(16)
+        layout.addLayout(boxes, 3)
+        layout.addWidget(self.preview_label)
+        layout.addLayout(controls)
+        layout.addLayout(status_row)
+        layout.addWidget(self.log, 2)
+
+        central = QWidget()
+        central.setLayout(layout)
+        self.setCentralWidget(central)
+        self._refresh_preview()
+
+    # -- preview -----------------------------------------------------
+    def _final_destination(self):
+        return core.final_destination(
+            self.source_box.path(), self.destination_box.path(),
+            self.make_new_folder.isChecked())
+
+    def _refresh_preview(self):
+        source = self.source_box.path()
+        destination = self.destination_box.path()
+        verb = "move" if self.move_checkbox.isChecked() else "copy"
+        if source and destination:
+            self.preview_label.setText(
+                f"Will {verb} to:  {self._final_destination()}")
+        else:
+            self.preview_label.setText(f"Will {verb} to:")
+
+    # -- running -----------------------------------------------------
+    def _set_running_ui(self, running):
+        for widget in (self.source_box, self.destination_box,
+                       self.make_new_folder, self.move_checkbox,
+                       self.start_button):
+            widget.setEnabled(not running)
+        self.cancel_button.setEnabled(running)
+
+    def _start(self):
+        source = self.source_box.path()
+        destination = self.destination_box.path()
+        make_new = self.make_new_folder.isChecked()
+        move = self.move_checkbox.isChecked()
+
+        final, error = core.validate(source, destination, make_new)
+        if error:
+            QMessageBox.warning(self, "RoboDrop", error)
+            return
+        if not _is_dir(source):
+            QMessageBox.warning(
+                self, "RoboDrop",
+                f"The source folder does not exist:\n{source}")
+            return
+        if _is_file(final):
+            QMessageBox.warning(
+                self, "RoboDrop",
+                f"The destination already exists as a file:\n{final}")
+            return
+        drive = os.path.splitdrive(destination)[0]
+        if drive and not os.path.isdir(drive + os.sep):
+            QMessageBox.warning(
+                self, "RoboDrop",
+                f"The destination drive does not exist:\n{drive}")
+            return
+        if core.should_prompt(make_new, _exists(final)):
+            answer = QMessageBox.question(
+                self, "RoboDrop",
+                f"This folder already exists:\n{final}\n\n"
+                f"{'Move' if move else 'Copy'} into it anyway?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if answer != QMessageBox.Yes:
+                return
+
+        command = core.build_command(source, final, move)
+        self.log.clear()
+        self.log.append_line(" ".join(
+            f'"{arg}"' if " " in arg else arg for arg in command))
+        self.status_label.setText("Moving..." if move else "Copying...")
+        self._cancelled = False
+        self._move_running = move
+        self._output_buffer = b""
+        self._set_running_ui(True)
+
+        process = QProcess(self)
+        process.setProcessChannelMode(QProcess.MergedChannels)
+        process.readyReadStandardOutput.connect(self._read_output)
+        process.finished.connect(self._finished)
+        process.errorOccurred.connect(self._process_error)
+        self._process = process
+        process.start(self.robocopy_program,
+                      self.robocopy_args_prefix + command[1:])
+        if not process.waitForStarted(5000):
+            self._set_running_ui(False)
+            self._process = None
+            self.status_label.setText("Failed to start robocopy.")
+            QMessageBox.critical(
+                self, "RoboDrop",
+                "Could not start robocopy.exe. It is part of Windows, "
+                "so this should not happen on a normal install.")
+
+    def _read_output(self):
+        if self._process is None:
+            return
+        self._output_buffer += bytes(self._process.readAllStandardOutput())
+        self._drain_output(final=False)
+
+    def _drain_output(self, final):
+        parts = re.split(rb"\r\n|\r|\n", self._output_buffer)
+        if final:
+            lines, self._output_buffer = parts, b""
+        else:
+            lines, self._output_buffer = parts[:-1], parts[-1]
+        encoding = locale.getpreferredencoding(False) or "utf-8"
+        for raw in lines:
+            line = core.clean_log_line(raw.decode(encoding, errors="replace"))
+            if line is None:
+                continue
+            self.log.append_line(line)
+            stripped = line.strip()
+            if stripped and not stripped.startswith(("Source", "Dest",
+                    "Files", "Dirs", "Bytes", "Times", "Ended",
+                    "Started", "Options")):
+                self.status_label.setText(stripped[:140])
+
+    def _finished(self, exit_code, _exit_status):
+        self._drain_output(final=True)
+        self._set_running_ui(False)
+        self._process = None
+        if self._cancelled:
+            self.status_label.setText("Cancelled.")
+            self.log.append_line("Cancelled.")
+            return
+        _success, message = core.exit_status(exit_code, self._move_running)
+        self.status_label.setText(message)
+
+    def _process_error(self, error):
+        # FailedToStart is reported in _start; a crash while running
+        # still emits finished, which resets the UI.
+        if error == QProcess.FailedToStart:
+            return
+        if self._process is not None and not self._cancelled:
+            self.status_label.setText("Robocopy ran into a problem.")
+
+    def _cancel(self):
+        if self._process is not None:
+            self._cancelled = True
+            self.status_label.setText("Cancelling...")
+            self.cancel_button.setEnabled(False)
+            self._process.kill()
+
+    def closeEvent(self, event):
+        if self._process is not None:
+            answer = QMessageBox.question(
+                self, "RoboDrop",
+                "A transfer is still running. Cancel it and close?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
+            if answer != QMessageBox.Yes:
+                event.ignore()
+                return
+            self._cancelled = True
+            self._process.kill()
+            self._process.waitForFinished(3000)
+        super().closeEvent(event)

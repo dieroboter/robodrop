@@ -1,0 +1,210 @@
+import os
+import sys
+import tempfile
+import time
+import unittest
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
+
+from PySide6.QtCore import QMimeData, Qt, QUrl
+from PySide6.QtGui import QKeyEvent
+from PySide6.QtWidgets import QApplication, QMessageBox
+
+from robodrop.main_window import LogView, MainWindow
+
+app = QApplication.instance() or QApplication([])
+
+
+def wait_until(predicate, timeout=10):
+    deadline = time.time() + timeout
+    while time.time() < deadline:
+        app.processEvents()
+        if predicate():
+            return True
+        time.sleep(0.02)
+    return False
+
+
+class DefaultsTests(unittest.TestCase):
+    def test_defaults(self):
+        window = MainWindow()
+        self.assertTrue(window.make_new_folder.isChecked())
+        self.assertFalse(window.move_checkbox.isChecked())
+        self.assertTrue(window.start_button.isEnabled())
+        self.assertFalse(window.cancel_button.isEnabled())
+        window.close()
+
+    def test_preview_shows_final_destination(self):
+        window = MainWindow()
+        window.source_box.set_path(r"C:\Users\samue\Music\Music")
+        window.destination_box.set_path(r"D:\copy")
+        self.assertEqual(window.preview_label.text(),
+                         r"Will copy to:  D:\copy\Music")
+        window.move_checkbox.setChecked(True)
+        self.assertEqual(window.preview_label.text(),
+                         r"Will move to:  D:\copy\Music")
+        window.make_new_folder.setChecked(False)
+        self.assertEqual(window.preview_label.text(),
+                         r"Will move to:  D:\copy")
+        window.close()
+
+
+class PasteAndDropTests(unittest.TestCase):
+    def test_paste_quoted_path(self):
+        window = MainWindow()
+        QApplication.clipboard().setText(r'"C:\Users\samue\Music\Music"')
+        window.source_box.path_edit.setFocus()
+        event = QKeyEvent(QKeyEvent.KeyPress, Qt.Key_V,
+                          Qt.ControlModifier)
+        QApplication.sendEvent(window.source_box.path_edit, event)
+        self.assertEqual(window.source_box.path(),
+                         r"C:\Users\samue\Music\Music")
+        # The field itself shows the unquoted path.
+        self.assertEqual(window.source_box.path_edit.text(),
+                         r"C:\Users\samue\Music\Music")
+        window.close()
+
+    def test_paste_folder_from_explorer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(tmp)])
+            QApplication.clipboard().setMimeData(mime)
+            window = MainWindow()
+            self.assertTrue(window.destination_box.paste_from_clipboard())
+            self.assertEqual(window.destination_box.path(),
+                             os.path.normpath(tmp))
+            window.close()
+
+    def test_drop_folder_and_reject_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            file_path = os.path.join(tmp, "file.txt")
+            with open(file_path, "w") as f:
+                f.write("x")
+            window = MainWindow()
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(tmp)])
+            self.assertTrue(window.source_box.handle_drop_mime(mime))
+            self.assertEqual(window.source_box.path(),
+                             os.path.normpath(tmp))
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(file_path)])
+            self.assertFalse(window.source_box.handle_drop_mime(mime))
+            window.close()
+
+
+class LogScrollTests(unittest.TestCase):
+    def test_auto_scroll_pauses_when_scrolled_up(self):
+        log = LogView()
+        log.resize(400, 200)
+        log.show()
+        for i in range(100):
+            log.append_line(f"line {i}")
+        app.processEvents()
+        bar = log.verticalScrollBar()
+        self.assertEqual(bar.value(), bar.maximum())
+        bar.setValue(0)
+        app.processEvents()
+        log.append_line("while reading")
+        app.processEvents()
+        self.assertEqual(bar.value(), 0)
+        bar.setValue(bar.maximum())
+        app.processEvents()
+        log.append_line("following again")
+        app.processEvents()
+        self.assertEqual(bar.value(), bar.maximum())
+        log.close()
+
+
+FAKE_ROBOCOPY = """
+import sys, time
+print("\\\\t    New File  \\\\t\\\\t  123\\\\tsong.flac", flush=True)
+print("  50.0%", flush=True)
+if "--sleep" in sys.argv:
+    time.sleep(30)
+print("done printing", flush=True)
+sys.exit(1)
+"""
+
+
+class RunTests(unittest.TestCase):
+    def _window_with_fake(self, tmp, extra_args=()):
+        script = os.path.join(tmp, "fake_robocopy.py")
+        with open(script, "w") as f:
+            f.write(FAKE_ROBOCOPY)
+        window = MainWindow()
+        window.robocopy_program = sys.executable
+        window.robocopy_args_prefix = [script, *extra_args]
+        return window
+
+    def test_run_completes_and_logs(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = os.path.join(tmp, "Music")
+            destination = os.path.join(tmp, "copy")
+            os.makedirs(source)
+            os.makedirs(destination)
+            window = self._window_with_fake(tmp)
+            window.source_box.set_path(source)
+            window.destination_box.set_path(destination)
+            window._start()
+            self.assertTrue(wait_until(
+                lambda: window._process is None
+                and window.start_button.isEnabled()))
+            log_text = window.log.toPlainText()
+            self.assertIn("song.flac", log_text)
+            self.assertNotIn("50.0%", log_text)
+            self.assertIn("Done", window.status_label.text())
+            window.close()
+
+    def test_prompt_only_when_make_new_folder_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = os.path.join(tmp, "Music")
+            destination = os.path.join(tmp, "copy")
+            os.makedirs(source)
+            os.makedirs(os.path.join(destination, "Music"))
+            window = self._window_with_fake(tmp)
+            window.source_box.set_path(source)
+            window.destination_box.set_path(destination)
+
+            asked = []
+            original = QMessageBox.question
+            QMessageBox.question = staticmethod(
+                lambda *a, **k: asked.append(a) or QMessageBox.No)
+            try:
+                # Make new folder checked and D:\copy\Music exists: ask.
+                window._start()
+                self.assertEqual(len(asked), 1)
+                self.assertIsNone(window._process)
+                # Unchecked: never ask, even though destination exists.
+                window.make_new_folder.setChecked(False)
+                window._start()
+                self.assertEqual(len(asked), 1)
+                self.assertTrue(wait_until(
+                    lambda: window._process is None
+                    and window.start_button.isEnabled()))
+            finally:
+                QMessageBox.question = original
+            window.close()
+
+    def test_cancel(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = os.path.join(tmp, "Music")
+            destination = os.path.join(tmp, "copy")
+            os.makedirs(source)
+            os.makedirs(destination)
+            window = self._window_with_fake(tmp, extra_args=("--sleep",))
+            window.source_box.set_path(source)
+            window.destination_box.set_path(destination)
+            window._start()
+            self.assertTrue(wait_until(
+                lambda: "song.flac" in window.log.toPlainText()))
+            window._cancel()
+            self.assertTrue(wait_until(
+                lambda: window._process is None
+                and window.start_button.isEnabled()))
+            self.assertEqual(window.status_label.text(), "Cancelled.")
+            window.close()
+
+
+if __name__ == "__main__":
+    unittest.main()
