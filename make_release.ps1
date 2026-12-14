@@ -83,8 +83,9 @@ if (-not (Test-Path (Join-Path $dist "pythonw.exe"))) {
     if (-not (Test-Path $embed)) {
         $embedUrl = "https://www.python.org/ftp/python/$pyVer/python-$pyVer-embed-amd64.zip"
         Write-Host "Downloading the CPython $pyVer embeddable package (one time)..."
-        & curl.exe -L -f -o $embed $embedUrl
+        & curl.exe -L -f -o "$embed.tmp" $embedUrl
         if ($LASTEXITCODE -ne 0) { Fail "embeddable Python download failed: $embedUrl" }
+        Move-Item "$embed.tmp" $embed -Force
     }
     if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
     New-Item -ItemType Directory $dist -Force | Out-Null

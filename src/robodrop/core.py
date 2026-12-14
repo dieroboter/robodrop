@@ -42,6 +42,10 @@ def normalize_path(path):
         cleaned = os.path.expandvars(cleaned)
     # A bare drive ("D:") means its root here, not the current
     # directory on that drive.
+    cleaned = cleaned.strip()
+    if not cleaned:
+        # An environment variable that expands to nothing.
+        return ""
     if re.fullmatch(r"[A-Za-z]:", cleaned):
         return cleaned + "\\"
     normalized = mod.normpath(cleaned)
@@ -76,6 +80,14 @@ def _comparison_key(path):
     mod = _path_module(path)
     normalized = normalize_path(path)
     if mod is ntpath:
+        # The Win32 namespace prefix names the same folder as
+        # the plain path; without stripping it, commonpath()
+        # sees different drives and the check passes.
+        if normalized.startswith("\\\\?\\UNC\\"):
+            normalized = "\\\\" + normalized[8:]
+        elif (normalized.startswith("\\\\?\\")
+              and len(normalized) >= 6 and normalized[5] == ":"):
+            normalized = normalize_path(normalized[4:])
         drive, root, _tail = ntpath.splitroot(normalized)
         if drive.startswith("\\\\") and not root:
             # A bare UNC share root ("\\server\share") has no

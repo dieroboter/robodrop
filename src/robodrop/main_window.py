@@ -67,6 +67,12 @@ def _drawn_icon():
 def _long_path(path):
     """Long-path prefixed form, so existence checks work past
     the 260-character limit robocopy itself does not have."""
+    # QUrl.toLocalFile() gives forward slashes ("C:/...",
+    # "//server/..."); under the \\?\ prefix Win32 does no
+    # slash conversion, so normalize to backslashes first.
+    path = core.normalize_path(path)
+    if path.startswith("//"):
+        path = "\\\\" + path[2:].replace("/", "\\")
     if path.startswith("\\\\?\\"):
         return path
     if path.startswith("\\\\"):
@@ -110,7 +116,7 @@ def _folder_from_mime(mime):
     urls = [u for u in mime.urls() if u.isLocalFile()]
     if len(urls) != 1:
         return None
-    path = urls[0].toLocalFile()
+    path = core.normalize_path(urls[0].toLocalFile())
     return path if _is_dir(path) else None
 
 
@@ -230,12 +236,24 @@ class DropBox(QFrame):
         if not self.paste_from_clipboard():
             self.path_edit.paste()
 
-    def _path_context_menu(self, pos):
+    def _build_path_context_menu(self):
         menu = self.path_edit.createStandardContextMenu()
+        menu.setAttribute(Qt.WA_DeleteOnClose)
+        mime = QApplication.clipboard().mimeData()
+        # Qt enables Paste from clipboard text alone; a folder
+        # copied in Explorer has file URLs and no text, so
+        # enable it ourselves when a folder is on the clipboard.
+        can_paste = (_folder_from_mime(mime) is not None
+                     or bool(mime.text()))
         for action in menu.actions():
             if "Paste" in action.text():
+                action.setEnabled(can_paste)
                 action.triggered.disconnect()
                 action.triggered.connect(self._context_paste)
+        return menu
+
+    def _path_context_menu(self, pos):
+        menu = self._build_path_context_menu()
         menu.exec(self.path_edit.mapToGlobal(pos))
 
     def paste_from_clipboard(self):
@@ -259,6 +277,12 @@ class DropBox(QFrame):
     def dragLeaveEvent(self, event):
         self._set_drag_highlight(False)
         super().dragLeaveEvent(event)
+
+    def dragMoveEvent(self, event):
+        if _folder_from_mime(event.mimeData()) is not None:
+            event.acceptProposedAction()
+        else:
+            event.ignore()
 
     def dropEvent(self, event):
         self._set_drag_highlight(False)
@@ -286,6 +310,9 @@ class DropBox(QFrame):
             return True
         if event.type() == QEvent.DragEnter:
             self.dragEnterEvent(event)
+            return True
+        if event.type() == QEvent.DragMove:
+            self.dragMoveEvent(event)
             return True
         if event.type() == QEvent.DragLeave:
             self._set_drag_highlight(False)
@@ -318,15 +345,25 @@ class LogView(QPlainTextEdit):
         self.setStyleSheet(
             f"QPlainTextEdit {{ border: 3px solid {border}; }}")
         self._follow = True
+        self._appending = False
         self.verticalScrollBar().valueChanged.connect(self._on_scroll)
 
     def _on_scroll(self, value):
+        if self._appending:
+            # Scrollbar movement caused by appending (including
+            # the 20,000-line cap evicting old blocks) is not
+            # the user scrolling to the bottom.
+            return
         bar = self.verticalScrollBar()
         self._follow = value >= bar.maximum() - 4
 
     def append_line(self, line):
         follow = self._follow
-        self.appendPlainText(line)
+        self._appending = True
+        try:
+            self.appendPlainText(line)
+        finally:
+            self._appending = False
         if follow:
             bar = self.verticalScrollBar()
             bar.setValue(bar.maximum())
@@ -537,7 +574,8 @@ class MainWindow(QMainWindow):
                 f"The destination already exists as a file:\n{bad}")
             return
         drive = os.path.splitdrive(destination)[0]
-        if drive and not os.path.isdir(drive + os.sep):
+        if (not _is_dir(destination) and drive
+                and not _is_dir(drive + os.sep)):
             QMessageBox.warning(
                 self, "RoboDrop",
                 f"The destination drive does not exist:\n{drive}")

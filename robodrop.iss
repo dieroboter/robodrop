@@ -39,6 +39,11 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; GroupDescription:
 [Files]
 Source: "dist\RoboDrop\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 
+[UninstallDelete]
+Type: filesandordirs; Name: "{app}\app\robodrop\__pycache__"
+Type: dirifempty; Name: "{app}\app\robodrop"
+Type: dirifempty; Name: "{app}\app"
+
 [Icons]
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon

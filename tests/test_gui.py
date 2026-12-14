@@ -413,6 +413,37 @@ class GeminiReportRegressionTests(unittest.TestCase):
     def test_log_capped(self):
         self.assertEqual(LogView().maximumBlockCount(), 20000)
 
+    def test_context_menu_paste_enabled_for_folder(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            mime = QMimeData()
+            mime.setUrls([QUrl.fromLocalFile(tmp)])
+            QApplication.clipboard().setMimeData(mime)
+            window = MainWindow()
+            menu = window.destination_box._build_path_context_menu()
+            paste = [a for a in menu.actions() if "Paste" in a.text()]
+            self.assertEqual(len(paste), 1)
+            self.assertTrue(paste[0].isEnabled())
+            window.close()
+
+    def test_long_path_normalizes_forward_slashes(self):
+        from robodrop.main_window import _long_path
+        self.assertEqual(_long_path("C:/very/long/path"),
+                         r"\\?\C:\very\long\path")
+        self.assertEqual(_long_path("//server/share/folder"),
+                         r"\\?\UNC\server\share\folder")
+
+    def test_drag_move_ignores_plain_text(self):
+        from PySide6.QtCore import QPoint
+        from PySide6.QtGui import QDragMoveEvent
+        window = MainWindow()
+        mime = QMimeData()
+        mime.setText("hello")
+        event = QDragMoveEvent(QPoint(10, 10), Qt.CopyAction, mime,
+                               Qt.LeftButton, Qt.NoModifier)
+        window.source_box.dragMoveEvent(event)
+        self.assertFalse(event.isAccepted())
+        window.close()
+
     def test_output_encoding_is_str(self):
         from robodrop.main_window import _output_encoding
         self.assertIsInstance(_output_encoding(), str)

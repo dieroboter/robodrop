@@ -77,6 +77,13 @@ class ValidateTests(unittest.TestCase):
             r"\\server\share", r"\\server\share\backup", False)
         self.assertIsNotNone(error)
 
+    def test_long_path_prefix_into_itself_blocked(self):
+        self.assertTrue(core.is_same_or_inside(
+            r"\\?\C:\Music\sub", r"C:\Music"))
+        self.assertTrue(core.is_same_or_inside(
+            r"\\?\UNC\server\share\Music\sub",
+            r"\\server\share\Music"))
+
     def test_normal_case_passes(self):
         final, error = core.validate(
             r"C:\Users\samue\Music\Music", r"D:\copy", True)
