@@ -9,7 +9,8 @@ from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence,
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QLineEdit,
-    QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout,
+    QMainWindow, QMessageBox, QPlainTextEdit, QPushButton,
+    QSizePolicy, QVBoxLayout,
     QWidget,
 )
 
@@ -105,6 +106,13 @@ class DropBox(QFrame):
 
         self.label = QLabel(title, self)
         self.label.setAlignment(Qt.AlignCenter)
+        # The label must never demand width from the layout: at the
+        # scaled font size, "Destination" is wider than "Source",
+        # and on Windows that made the Destination box wider than
+        # the Source box, which then scaled its label up further.
+        self.label.setSizePolicy(QSizePolicy.Ignored,
+                                 QSizePolicy.Preferred)
+        self.label.setMinimumWidth(0)
         self.label.setStyleSheet("color: #000000; background: transparent;")
 
         self.path_edit = QLineEdit(self)
@@ -264,6 +272,9 @@ class MainWindow(QMainWindow):
         self.destination_box = DropBox("Destination", self._refresh_preview)
 
         self.preview_label = QLabel("")
+        # A long path here must not widen the window.
+        self.preview_label.setSizePolicy(QSizePolicy.Ignored,
+                                         QSizePolicy.Preferred)
         self.make_new_folder = QCheckBox("Make new folder?")
         self.make_new_folder.setChecked(True)
         self.move_checkbox = QCheckBox("Move?")
@@ -278,6 +289,8 @@ class MainWindow(QMainWindow):
         self.cancel_button.clicked.connect(self._cancel)
 
         self.status_label = QLabel("Ready")
+        self.status_label.setSizePolicy(QSizePolicy.Ignored,
+                                        QSizePolicy.Preferred)
         self.log = LogView()
 
         boxes = QHBoxLayout()

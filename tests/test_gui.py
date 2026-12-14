@@ -9,7 +9,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from PySide6.QtCore import QMimeData, Qt, QUrl
 from PySide6.QtGui import QKeyEvent
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import (QApplication, QMessageBox,
+                               QSizePolicy)
 
 from robodrop.main_window import LogView, MainWindow
 
@@ -228,6 +229,13 @@ class LabelTests(unittest.TestCase):
         app.processEvents()
         source = window.source_box
         destination = window.destination_box
+        self.assertEqual(source.width(), destination.width())
+        self.assertEqual(
+            source.label.sizePolicy().horizontalPolicy(),
+            QSizePolicy.Ignored)
+        self.assertEqual(
+            destination.label.sizePolicy().horizontalPolicy(),
+            QSizePolicy.Ignored)
         self.assertEqual(source.label.font().pixelSize(),
                          destination.label.font().pixelSize())
         self.assertEqual(source.label.font().family(),
