@@ -1,4 +1,4 @@
-"""Set the version in __init__.py and robodrop.iss (semantic-release)."""
+"""Set the version everywhere it lives (semantic-release)."""
 import re
 import sys
 from pathlib import Path
@@ -28,6 +28,15 @@ def main() -> int:
         print("could not update", iss)
         return 1
     iss.write_text(text, encoding="utf-8")
+
+    package = ROOT / "package.json"
+    text = package.read_text(encoding="utf-8")
+    text, count = re.subn(r'("version"\s*:\s*")[^"]+(")',
+                          rf'\g<1>{version}\g<2>', text, count=1)
+    if count != 1:
+        print("could not update", package)
+        return 1
+    package.write_text(text, encoding="utf-8")
     print("version set to", version)
     return 0
 
