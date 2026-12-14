@@ -7,7 +7,8 @@ from PySide6.QtCore import QEvent, QProcess, Qt
 from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence,
                            QPainter, QPixmap)
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QFrame, QHBoxLayout, QLabel, QLineEdit,
+    QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout,
+    QLabel, QLineEdit,
     QMainWindow, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout,
     QWidget,
 )
@@ -89,12 +90,13 @@ class DropBox(QFrame):
         self.path_edit.setAcceptDrops(True)
         self.path_edit.textChanged.connect(lambda _t: self._on_change())
 
-        layout = QVBoxLayout(self)
+        # The label is centered in the whole box, with the path
+        # field overlaid along the bottom edge.
+        layout = QGridLayout(self)
         layout.setContentsMargins(40, 30, 40, 40)
-        layout.addStretch(1)
-        layout.addWidget(self.label)
-        layout.addStretch(1)
-        layout.addWidget(self.path_edit)
+        layout.addWidget(self.label, 0, 0)
+        layout.addWidget(self.path_edit, 0, 0, Qt.AlignBottom)
+        self.path_edit.raise_()
         self.setMinimumHeight(300)
 
         for widget in (self.label, self.path_edit):
@@ -115,10 +117,11 @@ class DropBox(QFrame):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
-        # Scale the big label with the box, like the concept drawing.
-        divisor = 6 if len(self.label.text()) <= 6 else 9
-        size = max(28, min(110, self.width() // divisor))
-        font = QFont(self.label.font())
+        # Both labels use the same font as the rest of the window,
+        # at the same size, scaled with the box. The divisor fits
+        # the longer word, "Destination", so neither label overflows.
+        size = max(28, min(110, self.width() // 9))
+        font = QFont(self.font())
         font.setPixelSize(size)
         self.label.setFont(font)
 
@@ -175,6 +178,9 @@ class DropBox(QFrame):
         super().mousePressEvent(event)
 
     def eventFilter(self, watched, event):
+        if watched is self.label and event.type() == QEvent.MouseButtonPress:
+            self.path_edit.setFocus()
+            return True
         if event.type() == QEvent.DragEnter:
             self.dragEnterEvent(event)
             return True

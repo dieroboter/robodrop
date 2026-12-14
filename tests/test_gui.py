@@ -218,3 +218,25 @@ class LaunchTests(unittest.TestCase):
         app.processEvents()
         self.assertTrue(window.windowState() & Qt.WindowMaximized)
         window.close()
+
+
+class LabelTests(unittest.TestCase):
+    def test_labels_equal_size_same_font_centered(self):
+        window = MainWindow()
+        window.resize(1280, 697)
+        window.show()
+        app.processEvents()
+        source = window.source_box
+        destination = window.destination_box
+        self.assertEqual(source.label.font().pixelSize(),
+                         destination.label.font().pixelSize())
+        self.assertEqual(source.label.font().family(),
+                         window.font().family())
+        self.assertEqual(destination.label.font().family(),
+                         window.font().family())
+        for box in (source, destination):
+            label_center = box.label.geometry().center()
+            box_center = box.rect().center()
+            self.assertLessEqual(abs(label_center.x() - box_center.x()), 2)
+            self.assertLessEqual(abs(label_center.y() - box_center.y()), 6)
+        window.close()
