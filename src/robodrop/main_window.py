@@ -310,6 +310,7 @@ class MainWindow(QMainWindow):
         self.log = LogView()
 
         boxes = QHBoxLayout()
+        boxes.setContentsMargins(4, 0, 0, 0)
         boxes.addWidget(self.source_box, 1)
         boxes.addWidget(self.destination_box, 1)
 
@@ -319,7 +320,6 @@ class MainWindow(QMainWindow):
         self.make_new_folder.setFixedHeight(row_height)
         self.move_checkbox.setFixedHeight(row_height)
         controls = QHBoxLayout()
-        controls.setContentsMargins(-4, 0, 0, 0)
         controls.addWidget(self.make_new_folder, 0, Qt.AlignVCenter)
         controls.addWidget(self.move_checkbox, 0, Qt.AlignVCenter)
         controls.addStretch(1)
@@ -333,12 +333,16 @@ class MainWindow(QMainWindow):
         self.status_label.setAlignment(
             Qt.AlignLeft | Qt.AlignVCenter)
         status_row = QHBoxLayout()
-        status_row.setContentsMargins(-1, 0, 0, 0)
+        status_row.setContentsMargins(3, 0, 0, 0)
         status_row.addWidget(self.status_label, 1, Qt.AlignVCenter)
         status_row.addWidget(self.cancel_button, 0, Qt.AlignVCenter)
 
         layout = QVBoxLayout()
-        layout.setContentsMargins(24, 24, 24, 24)
+        # Left margin is 20, not 24: the checkbox row sits at
+        # 20 so its indicator (inset 4 inside the widget) lands
+        # flush with the Source box edge at 24. The other rows
+        # carry the difference as their own left margin.
+        layout.setContentsMargins(20, 24, 24, 24)
         layout.setSpacing(16)
         layout.addLayout(boxes, 3)
         # The preview line belongs with the checkboxes under it,
@@ -346,12 +350,15 @@ class MainWindow(QMainWindow):
         preview_controls = QVBoxLayout()
         preview_controls.setContentsMargins(0, 0, 0, 0)
         preview_controls.setSpacing(2)
-        preview_controls.addWidget(self.preview_label)
+        preview_row = QHBoxLayout()
+        preview_row.setContentsMargins(4, 0, 0, 0)
+        preview_row.addWidget(self.preview_label)
+        preview_controls.addLayout(preview_row)
         preview_controls.addLayout(controls)
         layout.addLayout(preview_controls)
         layout.addLayout(status_row)
         log_row = QHBoxLayout()
-        log_row.setContentsMargins(-1, 0, 0, 0)
+        log_row.setContentsMargins(3, 0, 0, 0)
         log_row.addWidget(self.log)
         layout.addLayout(log_row, 2)
 
