@@ -3,9 +3,9 @@ import locale
 import os
 import re
 
-from PySide6.QtCore import QEvent, QProcess, Qt
+from PySide6.QtCore import QEvent, QPoint, QProcess, Qt
 from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence,
-                           QPainter, QPixmap)
+                           QPainter, QPen, QPixmap, QPolygon)
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QFrame, QGridLayout, QHBoxLayout,
     QLabel, QLineEdit,
@@ -22,14 +22,37 @@ PATH_STYLE = ("QLineEdit { background: #b8b8b8; color: #000000; "
 
 
 def _drawn_icon():
-    """Two gray boxes on white, drawn in code (no icon file needed)."""
+    """The app icon, drawn in code: a yellow folder moving right,
+    with motion lines behind it and a blue arrow under it."""
     pixmap = QPixmap(256, 256)
-    pixmap.fill(QColor("white"))
+    pixmap.fill(Qt.transparent)
     painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.Antialiasing)
+    painter.setPen(QPen(QColor("#d1d5db"), 2))
+    painter.setBrush(QColor("#f3f4f6"))
+    painter.drawRoundedRect(4, 4, 248, 248, 48, 48)
+
     painter.setPen(Qt.NoPen)
-    painter.setBrush(QColor("#808080"))
-    painter.drawRect(16, 48, 104, 160)
-    painter.drawRect(136, 48, 104, 160)
+    # Motion lines
+    painter.setBrush(QColor("#93c5fd"))
+    for x, y, w in ((29, 95, 60), (19, 128, 75), (29, 161, 60)):
+        painter.drawRoundedRect(x, y, w, 15, 7, 7)
+
+    # Folder: darker tab behind the yellow body
+    painter.setBrush(QColor("#f59e0b"))
+    painter.drawRoundedRect(98, 75, 63, 38, 9, 9)
+    painter.drawRect(98, 95, 63, 25)
+    painter.setBrush(QColor("#fbbf24"))
+    painter.drawRoundedRect(98, 100, 132, 87, 12, 12)
+    painter.drawPolygon(QPolygon([
+        QPoint(98, 187), QPoint(109, 117), QPoint(230, 117),
+        QPoint(219, 187)]))
+
+    # Blue arrow under the folder
+    painter.setBrush(QColor("#2563eb"))
+    painter.drawRoundedRect(119, 201, 68, 22, 11, 11)
+    painter.drawPolygon(QPolygon([
+        QPoint(168, 182), QPoint(210, 212), QPoint(168, 242)]))
     painter.end()
     return QIcon(pixmap)
 

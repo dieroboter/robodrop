@@ -1,7 +1,8 @@
-"""Generate src/robodrop/icon.png and icon.ico (two gray boxes).
+"""Generate src/robodrop/icon.png and icon.ico from the app icon.
 
-Drawn with PySide6 so the only dependency is the one the app already
-needs. The .ico is a PNG-in-ICO container, which Windows accepts.
+The drawing lives in robodrop.main_window._drawn_icon so the window
+icon, the portable launcher, and the installer all use the same
+image. The .ico is a PNG-in-ICO container, which Windows accepts.
 Run from the repo root:  python tools\\make_icon.py
 """
 import os
@@ -9,23 +10,17 @@ import struct
 import sys
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from PySide6.QtCore import QBuffer, QIODevice
-from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter
-from PySide6.QtCore import Qt
+from PySide6.QtGui import QGuiApplication
+
+from robodrop.main_window import _drawn_icon
 
 
 def main() -> int:
-    app = QGuiApplication(sys.argv)  # noqa: F841 - needed for QImage paint
-    size = 256
-    image = QImage(size, size, QImage.Format_ARGB32)
-    image.fill(QColor("white"))
-    painter = QPainter(image)
-    painter.setPen(Qt.NoPen)
-    painter.setBrush(QColor("#808080"))
-    painter.drawRect(16, 48, 104, 160)
-    painter.drawRect(136, 48, 104, 160)
-    painter.end()
+    app = QGuiApplication(sys.argv)  # noqa: F841 - needed for painting
+    image = _drawn_icon().pixmap(256, 256).toImage()
 
     out_dir = os.path.join(os.path.dirname(__file__), "..", "src", "robodrop")
     png_path = os.path.normpath(os.path.join(out_dir, "icon.png"))
