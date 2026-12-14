@@ -29,13 +29,16 @@ PATH_STYLE = ("QLineEdit { background: #b8b8b8; color: #000000; "
               "border: none; padding: 6px 10px; }")
 
 
-def _drawn_icon():
+def _drawn_icon(size=256):
     """The app icon, drawn in code: a yellow folder moving right,
-    with motion lines behind it and a blue arrow under it."""
-    pixmap = QPixmap(256, 256)
+    with motion lines behind it and a blue arrow under it.
+    Drawn at the requested size (coordinates are for 256) so
+    small icon sizes stay crisp instead of being downscaled."""
+    pixmap = QPixmap(size, size)
     pixmap.fill(Qt.transparent)
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.Antialiasing)
+    painter.scale(size / 256, size / 256)
     painter.setPen(QPen(QColor("#d1d5db"), 2))
     painter.setBrush(QColor("#f3f4f6"))
     painter.drawRoundedRect(4, 4, 248, 248, 48, 48)

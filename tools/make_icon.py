@@ -29,15 +29,27 @@ def main() -> int:
         print("failed to write", png_path)
         return 1
 
-    buffer = QBuffer()
-    buffer.open(QIODevice.WriteOnly)
-    image.save(buffer, "PNG")
-    png = bytes(buffer.data())
-    header = struct.pack("<HHH", 0, 1, 1)
-    entry = struct.pack("<BBBBHHII", 0, 0, 0, 0, 1, 32,
-                        len(png), len(header) + 16)
+    # A full size set, each drawn at its own size. A lone 256px
+    # entry makes Windows downscale it for the Start menu and
+    # search, which looks pixelated.
+    sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+    pngs = []
+    for size in sizes:
+        img = _drawn_icon(size).pixmap(size, size).toImage()
+        buffer = QBuffer()
+        buffer.open(QIODevice.WriteOnly)
+        img.save(buffer, "PNG")
+        pngs.append(bytes(buffer.data()))
+    header = struct.pack("<HHH", 0, 1, len(sizes))
+    offset = len(header) + 16 * len(sizes)
+    entries = b""
+    for size, png in zip(sizes, pngs):
+        entries += struct.pack(
+            "<BBBBHHII", size % 256, size % 256, 0, 0, 1, 32,
+            len(png), offset)
+        offset += len(png)
     with open(ico_path, "wb") as f:
-        f.write(header + entry + png)
+        f.write(header + entries + b"".join(pngs))
     print("wrote", png_path)
     print("wrote", ico_path)
     return 0
