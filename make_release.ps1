@@ -60,16 +60,16 @@ if ($pyVer -notmatch '^3\.12\.') {
 }
 
 # --- icon (the .iss references it; it is generated, not kept in git) ---
+# Regenerated on every build so an icon change in the code can
+# never ship a stale generated file.
 $icon = Join-Path $root "src\robodrop\icon.ico"
+Write-Host "Generating icon.ico..."
+& $py tools\make_icon.py
+if ($LASTEXITCODE -ne 0) {
+    Fail "tools\make_icon.py failed. Is PySide6 installed in that Python? Run: pip install -r requirements.txt"
+}
 if (-not (Test-Path $icon)) {
-    Write-Host "icon.ico missing - generating it..."
-    & $py tools\make_icon.py
-    if ($LASTEXITCODE -ne 0) {
-        Fail "tools\make_icon.py failed. Is PySide6 installed in that Python? Run: pip install -r requirements.txt"
-    }
-    if (-not (Test-Path $icon)) {
-        Fail "tools\make_icon.py ran but src\robodrop\icon.ico still does not exist."
-    }
+    Fail "tools\make_icon.py ran but src\robodrop\icon.ico still does not exist."
 }
 
 # --- assemble dist\RoboDrop ---
