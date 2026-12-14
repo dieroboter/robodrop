@@ -301,4 +301,10 @@ class PreviewSpacingTests(unittest.TestCase):
         self.assertLessEqual(
             abs(window.move_checkbox.geometry().center().y()
                 - window.start_button.geometry().center().y()), 1)
+        # Ready aligned with Cancel the same way.
+        self.assertEqual(window.status_label.height(),
+                         window.cancel_button.height())
+        self.assertLessEqual(
+            abs(window.status_label.geometry().center().y()
+                - window.cancel_button.geometry().center().y()), 1)
         window.close()

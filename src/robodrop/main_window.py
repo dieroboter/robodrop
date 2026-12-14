@@ -325,9 +325,15 @@ class MainWindow(QMainWindow):
         controls.addWidget(self.update_label, 0, Qt.AlignVCenter)
         controls.addWidget(self.start_button, 0, Qt.AlignVCenter)
 
+        # Same treatment as the checkbox row: the status text
+        # shares the Cancel button's height and vertical center.
+        self.status_label.setFixedHeight(
+            self.cancel_button.sizeHint().height())
+        self.status_label.setAlignment(
+            Qt.AlignLeft | Qt.AlignVCenter)
         status_row = QHBoxLayout()
-        status_row.addWidget(self.status_label, 1)
-        status_row.addWidget(self.cancel_button)
+        status_row.addWidget(self.status_label, 1, Qt.AlignVCenter)
+        status_row.addWidget(self.cancel_button, 0, Qt.AlignVCenter)
 
         layout = QVBoxLayout()
         layout.setContentsMargins(24, 24, 24, 24)
