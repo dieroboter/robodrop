@@ -444,6 +444,16 @@ class GeminiReportRegressionTests(unittest.TestCase):
         self.assertFalse(event.isAccepted())
         window.close()
 
+    def test_preview_root_source_make_new_folder(self):
+        window = MainWindow()
+        window.source_box.set_path("D:\\")
+        window.destination_box.set_path(r"E:\Backup")
+        self.assertIn("uncheck", window.preview_label.text())
+        window.make_new_folder.setChecked(False)
+        self.assertEqual(window.preview_label.text(),
+                         r"Will copy to:  E:\Backup")
+        window.close()
+
     def test_output_encoding_is_str(self):
         from robodrop.main_window import _output_encoding
         self.assertIsInstance(_output_encoding(), str)

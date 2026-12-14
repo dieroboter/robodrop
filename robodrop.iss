@@ -41,6 +41,14 @@ Source: "dist\RoboDrop\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubd
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\app\robodrop\__pycache__"
+Type: filesandordirs; Name: "{app}\Lib\site-packages\PySide6\__pycache__"
+Type: filesandordirs; Name: "{app}\Lib\site-packages\PySide6\support\__pycache__"
+Type: filesandordirs; Name: "{app}\Lib\site-packages\shiboken6\__pycache__"
+Type: dirifempty; Name: "{app}\Lib\site-packages\PySide6\support"
+Type: dirifempty; Name: "{app}\Lib\site-packages\PySide6"
+Type: dirifempty; Name: "{app}\Lib\site-packages\shiboken6"
+Type: dirifempty; Name: "{app}\Lib\site-packages"
+Type: dirifempty; Name: "{app}\Lib"
 Type: dirifempty; Name: "{app}\app\robodrop"
 Type: dirifempty; Name: "{app}\app"
 

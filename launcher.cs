@@ -1,5 +1,5 @@
 // RoboDrop portable launcher: starts the bundled pythonw.exe with
-// "-m robodrop", forwarding any arguments. Compiled by
+// "-B -m robodrop", forwarding any arguments. Compiled by
 // make_release.ps1 with the C# compiler that ships with Windows
 // (csc.exe), so building the portable needs no extra toolchain.
 using System;

@@ -36,10 +36,15 @@ def normalize_path(path):
     if not cleaned:
         return ""
     mod = _path_module(cleaned)
-    if mod is os.path:
-        cleaned = os.path.expandvars(os.path.expanduser(cleaned))
-    else:
-        cleaned = os.path.expandvars(cleaned)
+    # Expand only a variable at the start of the path
+    # ("%USERPROFILE%\Music", "~/Music"). A "%TEMP%" segment
+    # later in the path is a literal folder name, which is
+    # legal on NTFS and must survive a drop or paste intact.
+    if cleaned.startswith(("%", "~", "$")):
+        if mod is os.path:
+            cleaned = os.path.expandvars(os.path.expanduser(cleaned))
+        else:
+            cleaned = os.path.expandvars(cleaned)
     # A bare drive ("D:") means its root here, not the current
     # directory on that drive.
     cleaned = cleaned.strip()
@@ -127,7 +132,8 @@ def validate(source, destination, make_new_folder):
     if not destination:
         return "", "Choose a destination folder first."
     if make_new_folder and not folder_name(source):
-        return "", ("The source is a drive root, so there is no folder "
+        return "", ("The source is a drive or network share root, so "
+                    "there is no folder "
                     "name to make. Uncheck \"Make new folder?\" first.")
     final = final_destination(source, destination, make_new_folder)
     if is_same_or_inside(final, source):

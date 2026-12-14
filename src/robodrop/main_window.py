@@ -1,4 +1,5 @@
 """RoboDrop main window: two drop boxes, checkboxes, log, Start/Cancel."""
+import codecs
 import ctypes
 import locale
 import os
@@ -101,12 +102,25 @@ def _output_encoding():
     the ANSI codepage locale.getpreferredencoding() returns;
     decoding with ANSI garbles non-ASCII file names in the log.
     """
+    candidates = []
     if os.name == "nt":
         try:
-            return f"cp{ctypes.windll.kernel32.GetOEMCP()}"
+            cp = ctypes.windll.kernel32.GetOEMCP()
+            if cp:
+                candidates.append(f"cp{cp}")
         except Exception:
             pass
-    return locale.getpreferredencoding(False) or "utf-8"
+    candidates.append(locale.getpreferredencoding(False))
+    candidates.append("utf-8")
+    for encoding in candidates:
+        if not encoding:
+            continue
+        try:
+            codecs.lookup(encoding)
+            return encoding
+        except LookupError:
+            continue
+    return "utf-8"
 
 
 def _folder_from_mime(mime):
@@ -513,6 +527,7 @@ class MainWindow(QMainWindow):
                 mark_checked_today(settings, today)
             self._on_update_checked(result)
             checker.deleteLater()
+            self._update_checker = None
 
         checker.finished.connect(_done)
         self._update_thread = threading.Thread(
@@ -538,7 +553,12 @@ class MainWindow(QMainWindow):
         source = self.source_box.path()
         destination = self.destination_box.path()
         verb = "move" if self.move_checkbox.isChecked() else "copy"
-        if source and destination:
+        if (source and destination and self.make_new_folder.isChecked()
+                and not core.folder_name(source)):
+            self.preview_label.setText(
+                "Will " + verb + " to:  (uncheck \"Make new folder?\" - "
+                "the source is a drive or network share root)")
+        elif source and destination:
             self.preview_label.setText(
                 f"Will {verb} to:  {self._final_destination()}")
         else:
@@ -608,6 +628,15 @@ class MainWindow(QMainWindow):
         process.start(self.robocopy_program,
                       self.robocopy_args_prefix + command[1:])
         if not process.waitForStarted(5000):
+            # False can mean timeout, not just failure: a slow
+            # starting robocopy must not run untracked.
+            process.readyReadStandardOutput.disconnect(self._read_output)
+            process.finished.disconnect(self._finished)
+            process.errorOccurred.disconnect(self._process_error)
+            if process.state() != QProcess.NotRunning:
+                process.kill()
+                process.waitForFinished(1000)
+            process.deleteLater()
             self._set_running_ui(False)
             self._process = None
             self.status_label.setText("Failed to start robocopy.")
@@ -641,12 +670,18 @@ class MainWindow(QMainWindow):
                 self.status_label.setText(stripped[:140])
 
     def _finished(self, exit_code, exit_status):
-        if self._process is not None:
-            self._output_buffer += bytes(
-                self._process.readAllStandardOutput())
-        self._drain_output(final=True)
-        self._set_running_ui(False)
-        self._process = None
+        process = self._process
+        try:
+            if process is not None:
+                self._output_buffer += bytes(
+                    process.readAllStandardOutput())
+            self._drain_output(final=True)
+        finally:
+            # Whatever the drain does, the UI must not wedge.
+            self._set_running_ui(False)
+            self._process = None
+            if process is not None:
+                process.deleteLater()
         if self._cancelled:
             self.status_label.setText("Cancelled.")
             self.log.append_line("Cancelled.")

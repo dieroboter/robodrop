@@ -50,7 +50,7 @@ class ValidateTests(unittest.TestCase):
 
     def test_drive_root_source_with_make_new_folder(self):
         _final, error = core.validate("D:\\", r"E:\copy", True)
-        self.assertIn("drive root", error)
+        self.assertIn("drive or network share root", error)
 
     def test_destination_inside_source_blocked(self):
         _final, error = core.validate(r"C:\Music", r"C:\Music\sub", False)
@@ -83,6 +83,12 @@ class ValidateTests(unittest.TestCase):
         self.assertTrue(core.is_same_or_inside(
             r"\\?\UNC\server\share\Music\sub",
             r"\\server\share\Music"))
+
+    def test_literal_percent_folder_name_kept(self):
+        # Only a leading variable expands; a mid-path %TEMP%
+        # is a literal folder name.
+        self.assertEqual(core.normalize_path(r"C:\Backups\%TEMP%"),
+                         r"C:\Backups\%TEMP%")
 
     def test_normal_case_passes(self):
         final, error = core.validate(
