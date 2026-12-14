@@ -30,6 +30,7 @@ class DefaultsTests(unittest.TestCase):
     def test_defaults(self):
         window = MainWindow()
         self.assertTrue(window.make_new_folder.isChecked())
+        self.assertEqual(window.make_new_folder.text(), "Make new folder?")
         self.assertFalse(window.move_checkbox.isChecked())
         self.assertTrue(window.start_button.isEnabled())
         self.assertFalse(window.cancel_button.isEnabled())

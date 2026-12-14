@@ -235,7 +235,7 @@ class MainWindow(QMainWindow):
         self.destination_box = DropBox("Destination", self._refresh_preview)
 
         self.preview_label = QLabel("")
-        self.make_new_folder = QCheckBox("Make new folder")
+        self.make_new_folder = QCheckBox("Make new folder?")
         self.make_new_folder.setChecked(True)
         self.move_checkbox = QCheckBox("Move?")
         self.make_new_folder.toggled.connect(lambda _c: self._refresh_preview())

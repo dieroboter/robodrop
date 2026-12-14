@@ -1,7 +1,7 @@
 # RoboDrop
 
 A simple robocopy GUI for Windows. Two boxes, Source and
-Destination, a "Make new folder" checkbox, a "Move?" checkbox, and
+Destination, a "Make new folder?" checkbox, a "Move?" checkbox, and
 a Start button. That is the whole interface - no switch soup, no
 profiles, no scheduling.
 
@@ -11,7 +11,7 @@ profiles, no scheduling.
    folder copied in Explorer works too, and so does Explorer's
    "Copy as path" (the quotes are stripped for you).
 2. Drag or paste the destination folder onto the Destination box.
-3. Leave "Make new folder" checked to copy into a new folder named
+3. Leave "Make new folder?" checked to copy into a new folder named
    after the source folder inside the destination: source
    `C:\Users\samue\Music\Music` plus destination `D:\copy` copies
    to `D:\copy\Music`. Uncheck it to copy the contents into the
@@ -24,7 +24,7 @@ profiles, no scheduling.
    immediately - files already copied or moved stay where they
    landed.
 
-If "Make new folder" is checked and that folder already exists,
+If "Make new folder?" is checked and that folder already exists,
 RoboDrop asks before copying into it. With the box unchecked it
 never asks.
 

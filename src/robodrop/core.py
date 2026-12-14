@@ -108,7 +108,7 @@ def validate(source, destination, make_new_folder):
         return "", "Choose a destination folder first."
     if make_new_folder and not folder_name(source):
         return "", ("The source is a drive root, so there is no folder "
-                    "name to make. Uncheck \"Make new folder\" first.")
+                    "name to make. Uncheck \"Make new folder?\" first.")
     final = final_destination(source, destination, make_new_folder)
     if is_same_or_inside(final, source):
         return final, ("The destination is the source folder or inside "
