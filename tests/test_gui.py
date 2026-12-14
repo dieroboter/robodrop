@@ -289,4 +289,16 @@ class PreviewSpacingTests(unittest.TestCase):
         gap = (window.make_new_folder.geometry().top()
                - window.preview_label.geometry().bottom())
         self.assertLessEqual(gap, 8)
+        # Checkboxes aligned with the Start button: same height,
+        # same vertical center.
+        self.assertEqual(window.make_new_folder.height(),
+                         window.start_button.height())
+        self.assertEqual(window.move_checkbox.height(),
+                         window.start_button.height())
+        self.assertLessEqual(
+            abs(window.make_new_folder.geometry().center().y()
+                - window.start_button.geometry().center().y()), 1)
+        self.assertLessEqual(
+            abs(window.move_checkbox.geometry().center().y()
+                - window.start_button.geometry().center().y()), 1)
         window.close()

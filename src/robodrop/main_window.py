@@ -313,12 +313,17 @@ class MainWindow(QMainWindow):
         boxes.addWidget(self.source_box, 1)
         boxes.addWidget(self.destination_box, 1)
 
+        # The checkboxes share the Start button's height and
+        # vertical center, so the row reads as one line.
+        row_height = self.start_button.sizeHint().height()
+        self.make_new_folder.setFixedHeight(row_height)
+        self.move_checkbox.setFixedHeight(row_height)
         controls = QHBoxLayout()
-        controls.addWidget(self.make_new_folder)
-        controls.addWidget(self.move_checkbox)
+        controls.addWidget(self.make_new_folder, 0, Qt.AlignVCenter)
+        controls.addWidget(self.move_checkbox, 0, Qt.AlignVCenter)
         controls.addStretch(1)
-        controls.addWidget(self.update_label)
-        controls.addWidget(self.start_button)
+        controls.addWidget(self.update_label, 0, Qt.AlignVCenter)
+        controls.addWidget(self.start_button, 0, Qt.AlignVCenter)
 
         status_row = QHBoxLayout()
         status_row.addWidget(self.status_label, 1)
@@ -332,7 +337,7 @@ class MainWindow(QMainWindow):
         # so the gap between them is tighter than the rest.
         preview_controls = QVBoxLayout()
         preview_controls.setContentsMargins(0, 0, 0, 0)
-        preview_controls.setSpacing(4)
+        preview_controls.setSpacing(2)
         preview_controls.addWidget(self.preview_label)
         preview_controls.addLayout(controls)
         layout.addLayout(preview_controls)
