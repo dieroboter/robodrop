@@ -1,0 +1,29 @@
+name: Release
+
+# Manual only for now: no release has been cut yet. Run this from
+# the Actions tab when a release is wanted. Conventional commits
+# decide the bump (feat: minor, fix: patch, breaking: major).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install semantic-release
+        run: npm install --no-save semantic-release @semantic-release/exec @semantic-release/git
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release
