@@ -208,3 +208,12 @@ class RunTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LaunchTests(unittest.TestCase):
+    def test_opens_maximized(self):
+        from robodrop.__main__ import create_window
+        window = create_window(app)
+        app.processEvents()
+        self.assertTrue(window.windowState() & Qt.WindowMaximized)
+        window.close()
