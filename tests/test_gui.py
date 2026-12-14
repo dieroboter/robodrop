@@ -250,3 +250,23 @@ class LabelTests(unittest.TestCase):
             self.assertLessEqual(abs(label_center.x() - box_center.x()), 2)
             self.assertLessEqual(abs(label_center.y() - box_center.y()), 6)
         window.close()
+
+
+class UpdateLabelTests(unittest.TestCase):
+    def test_newer_version_shows_link(self):
+        window = MainWindow()
+        self.assertEqual(window.update_label.text(), "")
+        window._on_update_checked(
+            ("99.0.0", "https://example.invalid/releases"))
+        self.assertIn("Update available: RoboDrop 99.0.0",
+                      window.update_label.text())
+        window.close()
+
+    def test_same_or_older_shows_nothing(self):
+        from robodrop import __version__
+        window = MainWindow()
+        window._on_update_checked((__version__, "https://example.invalid"))
+        window._on_update_checked(("0.0.1", "https://example.invalid"))
+        window._on_update_checked(None)
+        self.assertEqual(window.update_label.text(), "")
+        window.close()

@@ -33,7 +33,8 @@ def create_window(app):
 def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("RoboDrop")
-    create_window(app)
+    window = create_window(app)
+    window.start_update_check()
     return app.exec()
 
 

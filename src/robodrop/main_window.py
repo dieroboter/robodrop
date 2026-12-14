@@ -2,8 +2,10 @@
 import locale
 import os
 import re
+from datetime import date
 
-from PySide6.QtCore import QEvent, QPoint, QProcess, Qt
+from PySide6.QtCore import (QEvent, QPoint, QProcess, QSettings,
+                            Qt, QThread)
 from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence,
                            QPainter, QPen, QPixmap, QPolygon)
 from PySide6.QtWidgets import (
@@ -14,7 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from . import core
+from . import __version__, core
 
 BOX_STYLE = "QFrame#dropBox { background: #808080; border: 3px solid transparent; }"
 BOX_DRAG_STYLE = "QFrame#dropBox { background: #909090; border: 3px solid #222222; }"
@@ -281,6 +283,13 @@ class MainWindow(QMainWindow):
         self.make_new_folder.toggled.connect(lambda _c: self._refresh_preview())
         self.move_checkbox.toggled.connect(lambda _c: self._refresh_preview())
 
+        # Filled with a link only when the startup update check
+        # finds a newer version; empty otherwise.
+        self.update_label = QLabel("")
+        self.update_label.setOpenExternalLinks(True)
+        self._update_thread = None
+        self._update_checker = None
+
         self.start_button = QPushButton("Start")
         self.start_button.setMinimumWidth(220)
         self.start_button.clicked.connect(self._start)
@@ -301,6 +310,7 @@ class MainWindow(QMainWindow):
         controls.addWidget(self.make_new_folder)
         controls.addWidget(self.move_checkbox)
         controls.addStretch(1)
+        controls.addWidget(self.update_label)
         controls.addWidget(self.start_button)
 
         status_row = QHBoxLayout()
@@ -320,6 +330,40 @@ class MainWindow(QMainWindow):
         central.setLayout(layout)
         self.setCentralWidget(central)
         self._refresh_preview()
+
+    # -- update check ------------------------------------------------
+    def start_update_check(self) -> None:
+        """Ask GitHub for the latest release, in the background, at
+        most once a day. Called by the app entry point, not the
+        constructor, so tests that build the window directly never
+        trigger a network call. Notify only: nothing is downloaded
+        or installed."""
+        if self._update_thread is not None:
+            return
+        from .update_check import (
+            UpdateChecker, already_checked_today, mark_checked_today,
+        )
+        settings = QSettings("RoboDrop", "RoboDrop")
+        today = date.today().isoformat()
+        if already_checked_today(settings, today):
+            return
+        mark_checked_today(settings, today)
+        self._update_checker = UpdateChecker()
+        self._update_thread = QThread(self)
+        self._update_checker.moveToThread(self._update_thread)
+        self._update_thread.started.connect(self._update_checker.run)
+        self._update_checker.finished.connect(self._on_update_checked)
+        self._update_checker.finished.connect(self._update_thread.quit)
+        self._update_thread.start()
+
+    def _on_update_checked(self, result) -> None:
+        if not result:
+            return
+        from .update_check import is_newer
+        version, url = result
+        if is_newer(version, __version__):
+            self.update_label.setText(
+                f'<a href="{url}">Update available: RoboDrop {version}</a>')
 
     # -- preview -----------------------------------------------------
     def _final_destination(self):

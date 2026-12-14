@@ -33,6 +33,12 @@ is selected:
 ```
 robocopy "<source>" "<final destination>" /E /R:2 /W:2
 ```
+
+RoboDrop checks GitHub for a newer release at startup, at most
+once a day. If there is one, an "Update available" link appears
+next to the Start button. It never downloads or installs
+anything by itself.
+
 ## Run from source
 
 Windows 10/11, Python 3.12:
