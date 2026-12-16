@@ -9,7 +9,9 @@ import os
 import struct
 import sys
 
-os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+# Forced, not setdefault: a preset "windows" platform
+# on a HiDPI screen would scale the pixmaps by DPR.
+os.environ["QT_QPA_PLATFORM"] = "offscreen"
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from PySide6.QtCore import QBuffer, QIODevice

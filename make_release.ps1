@@ -58,6 +58,16 @@ $pyVer = ($pyVer | Select-Object -Last 1).Trim()
 if ($pyVer -notmatch '^3\.12\.') {
     Fail "Python 3.12 is required to build the portable (found $pyVer). Use the venv from the README."
 }
+$is64 = (& $py -c "import sys; print(int(sys.maxsize > 2**32))" | Select-Object -Last 1).Trim()
+if ($is64 -ne "1") {
+    Fail "64-bit Python 3.12 is required to build the portable (found 32-bit at $py)."
+}
+# 3.12.10 was the last 3.12 release with Windows binaries;
+# 3.12.11+ are source-only security releases, so their
+# embeddable zip does not exist. Cap the embeddable at
+# 3.12.10 - the 3.12 ABI is stable across micro releases.
+$embedVer = $pyVer
+if ([version]$pyVer -gt [version]"3.12.10") { $embedVer = "3.12.10" }
 
 # --- icon (the .iss references it; it is generated, not kept in git) ---
 # Regenerated on every build so an icon change in the code can
@@ -79,10 +89,10 @@ if (-not (Test-Path (Join-Path $dist "pythonw.exe"))) {
     Write-Host "dist\RoboDrop runtime not found - assembling it..."
     $cacheDir = Join-Path $root "build-cache"
     if (-not (Test-Path $cacheDir)) { New-Item -ItemType Directory $cacheDir | Out-Null }
-    $embed = Join-Path $cacheDir "python-$pyVer-embed-amd64.zip"
+    $embed = Join-Path $cacheDir "python-$embedVer-embed-amd64.zip"
     if (-not (Test-Path $embed)) {
-        $embedUrl = "https://www.python.org/ftp/python/$pyVer/python-$pyVer-embed-amd64.zip"
-        Write-Host "Downloading the CPython $pyVer embeddable package (one time)..."
+        $embedUrl = "https://www.python.org/ftp/python/$embedVer/python-$embedVer-embed-amd64.zip"
+        Write-Host "Downloading the CPython $embedVer embeddable package (one time)..."
         & curl.exe -L -f -o "$embed.tmp" $embedUrl
         if ($LASTEXITCODE -ne 0) { Fail "embeddable Python download failed: $embedUrl" }
         Move-Item "$embed.tmp" $embed -Force
@@ -161,6 +171,11 @@ if ($LASTEXITCODE -ne 0) { Fail "launcher compile failed." }
 if (-not (Test-Path (Join-Path $dist "RoboDrop.exe"))) {
     Fail "launcher compiled but dist\RoboDrop\RoboDrop.exe is missing."
 }
+# Sweep bytecode everywhere in dist, not just app\robodrop:
+# test-launching dist\RoboDrop\RoboDrop.exe leaves __pycache__
+# under Lib\site-packages too, and it must not ship.
+Get-ChildItem $dist -Recurse -Directory -Filter "__pycache__" |
+    Remove-Item -Recurse -Force
 Write-Host "dist\RoboDrop ready."
 
 # --- portable zip (the RoboDrop folder at the zip root) ---

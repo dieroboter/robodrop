@@ -16,7 +16,11 @@ def create_window(app):
     screen = app.primaryScreen()
     if screen is not None:
         area = screen.availableGeometry()
-        frame_w, frame_h = _frame_size()
+        # GetSystemMetrics is physical pixels; Qt geometry is
+        # logical, so convert by the screen's scale factor.
+        dpr = screen.devicePixelRatio() or 1.0
+        raw_w, raw_h = _frame_size()
+        frame_w, frame_h = round(raw_w / dpr), round(raw_h / dpr)
         window.resize(min(1920, area.width() - frame_w),
                       min(1080, area.height() - frame_h))
         window.move(

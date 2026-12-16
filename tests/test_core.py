@@ -83,12 +83,26 @@ class ValidateTests(unittest.TestCase):
         self.assertTrue(core.is_same_or_inside(
             r"\\?\UNC\server\share\Music\sub",
             r"\\server\share\Music"))
+        # The UNC prefix is case-insensitive in Windows.
+        self.assertTrue(core.is_same_or_inside(
+            r"\\?\unc\server\share\Music\sub",
+            r"\\server\share\Music"))
 
     def test_literal_percent_folder_name_kept(self):
         # Only a leading variable expands; a mid-path %TEMP%
         # is a literal folder name.
         self.assertEqual(core.normalize_path(r"C:\Backups\%TEMP%"),
                          r"C:\Backups\%TEMP%")
+        # Also when the path itself starts with a variable:
+        # only the leading token expands.
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ,
+                             {"USERPROFILE": r"C:\Users\samue",
+                              "TEMP": r"C:\Temp"}):
+            self.assertEqual(
+                core.normalize_path(r"%USERPROFILE%\Backups\%TEMP%"),
+                r"C:\Users\samue\Backups\%TEMP%")
 
     def test_normal_case_passes(self):
         final, error = core.validate(

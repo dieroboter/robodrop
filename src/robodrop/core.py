@@ -9,6 +9,8 @@ import os
 import re
 
 _WINDOWS_PATH = re.compile(r"^(?:[A-Za-z]:(?:[\\/]|$)|\\\\)")
+_LEADING_VAR = re.compile(
+    r"^(?:~[^\\/]*|%[^%]+%|\$(?:\{[^}]+\}|[A-Za-z_][A-Za-z0-9_]*))")
 
 
 def _path_module(*paths):
@@ -35,16 +37,23 @@ def normalize_path(path):
     cleaned = clean_pasted_path(path)
     if not cleaned:
         return ""
-    mod = _path_module(cleaned)
     # Expand only a variable at the start of the path
     # ("%USERPROFILE%\Music", "~/Music"). A "%TEMP%" segment
     # later in the path is a literal folder name, which is
-    # legal on NTFS and must survive a drop or paste intact.
-    if cleaned.startswith(("%", "~", "$")):
-        if mod is os.path:
-            cleaned = os.path.expandvars(os.path.expanduser(cleaned))
+    # legal on NTFS and must survive a drop or paste intact,
+    # so only the leading token is expanded and the rest of
+    # the path is kept verbatim.
+    m = _LEADING_VAR.match(cleaned)
+    if m:
+        head, tail = m.group(0), cleaned[m.end():]
+        if head.startswith("~"):
+            head = os.path.expanduser(head)
+        elif head.startswith("%"):
+            head = ntpath.expandvars(head)
         else:
-            cleaned = os.path.expandvars(cleaned)
+            head = os.path.expandvars(head)
+        cleaned = head + tail
+    mod = _path_module(cleaned)
     # A bare drive ("D:") means its root here, not the current
     # directory on that drive.
     cleaned = cleaned.strip()
@@ -88,7 +97,7 @@ def _comparison_key(path):
         # The Win32 namespace prefix names the same folder as
         # the plain path; without stripping it, commonpath()
         # sees different drives and the check passes.
-        if normalized.startswith("\\\\?\\UNC\\"):
+        if normalized[:8].upper() == "\\\\?\\UNC\\":
             normalized = "\\\\" + normalized[8:]
         elif (normalized.startswith("\\\\?\\")
               and len(normalized) >= 6 and normalized[5] == ":"):

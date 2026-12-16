@@ -55,7 +55,7 @@ internal static class Launcher
             return 1;
         }
 
-        var arguments = new StringBuilder("-m robodrop");
+        var arguments = new StringBuilder("-B -m robodrop");
         foreach (string arg in args)
         {
             arguments.Append(' ');
