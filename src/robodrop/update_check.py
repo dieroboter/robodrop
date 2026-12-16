@@ -63,12 +63,15 @@ def fetch_latest(timeout: float = 5.0) -> tuple[str, str] | None:
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             data = json.loads(resp.read().decode("utf-8"))
-        tag = data["tag_name"]
+        tag = data["tag_name"].strip()
         version = parse_version(tag)
         if version is None:
             return None
         shown = tag[1:] if tag[:1] in ("v", "V") else tag
-        return shown, data.get("html_url") or RELEASES_PAGE
+        url = data.get("html_url") or ""
+        if not url.startswith("https://"):
+            url = RELEASES_PAGE
+        return shown, url
     except Exception:
         return None
 

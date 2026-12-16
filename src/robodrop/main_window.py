@@ -1,5 +1,6 @@
 """RoboDrop main window: two drop boxes, checkboxes, log, Start/Cancel."""
 import codecs
+import html
 import ctypes
 import locale
 import os
@@ -544,7 +545,9 @@ class MainWindow(QMainWindow):
         version, url = result
         if is_newer(version, __version__):
             self.update_label.setText(
-                f'<a href="{url}">Update available: RoboDrop {version}</a>')
+                f'<a href="{html.escape(url, quote=True)}">'
+                f'Update available: RoboDrop '
+                f'{html.escape(version)}</a>')
 
     # -- preview -----------------------------------------------------
     def _final_destination(self):

@@ -77,5 +77,27 @@ class FetchTests(unittest.TestCase):
                  "https://github.com/dieroboter/robodrop/releases/tag/v1.1.0"))
 
 
+    def test_strips_tag_and_rejects_non_https_url(self):
+        import io
+        import json
+
+        class FakeResponse(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                self.close()
+
+        payload = json.dumps({
+            "tag_name": " v1.2.0 ",
+            "html_url": "javascript:alert(1)",
+        }).encode()
+        with mock.patch.object(update_check.urllib.request, "urlopen",
+                               return_value=FakeResponse(payload)):
+            version, url = fetch_latest(timeout=0.1)
+        self.assertEqual(version, "1.2.0")
+        self.assertTrue(url.startswith("https://"))
+
+
 if __name__ == "__main__":
     unittest.main()
