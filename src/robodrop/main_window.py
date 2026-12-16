@@ -392,7 +392,7 @@ class LogView(QPlainTextEdit):
 class MainWindow(QMainWindow):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle("RoboDrop")
+        self.setWindowTitle(f"RoboDrop {__version__}")
         self.setWindowIcon(_drawn_icon())
         self.setMinimumSize(900, 640)
 
