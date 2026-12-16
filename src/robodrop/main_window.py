@@ -9,7 +9,7 @@ import threading
 from datetime import date
 
 from PySide6.QtCore import (QEvent, QPoint, QProcess, QSettings,
-                            Qt)
+                            Qt, Slot)
 from PySide6.QtGui import (QColor, QFont, QIcon, QKeySequence,
                            QPainter, QPalette, QPen, QPixmap,
                            QPolygon)
@@ -508,35 +508,36 @@ class MainWindow(QMainWindow):
         or installed."""
         if self._update_thread is not None:
             return
-        from .update_check import (
-            UpdateChecker, already_checked_today, mark_checked_today,
-        )
+        from .update_check import UpdateChecker, already_checked_today
         settings = QSettings("RoboDrop", "RoboDrop")
-        today = date.today().isoformat()
-        if already_checked_today(settings, today):
+        self._update_check_date = date.today().isoformat()
+        if already_checked_today(settings, self._update_check_date):
             return
         # A daemon thread, not a QThread child of the window:
         # closing during the fetch must not destroy a running
         # QThread (Qt aborts) or wait out the network timeout.
-        # The checker is unparented and kept alive by the thread
-        # closure; if the window is gone when it emits, Qt drops
-        # the queued call to the destroyed receiver.
+        # The result lands in a @Slot on the window, so Qt
+        # queues it to the GUI thread and drops it if the
+        # window is gone when it emits.
         checker = UpdateChecker()
         self._update_checker = checker
-
-        def _done(result):
-            # Only a completed check counts for today; offline
-            # or timed out means the next launch retries.
-            if result:
-                mark_checked_today(settings, today)
-            self._on_update_checked(result)
-            checker.deleteLater()
-            self._update_checker = None
-
-        checker.finished.connect(_done)
+        checker.finished.connect(self._handle_update_result)
         self._update_thread = threading.Thread(
             target=checker.run, daemon=True)
         self._update_thread.start()
+
+    @Slot(object)
+    def _handle_update_result(self, result) -> None:
+        from .update_check import mark_checked_today
+        # Only a completed check counts for today; offline
+        # or timed out means the next launch retries.
+        if result:
+            mark_checked_today(QSettings("RoboDrop", "RoboDrop"),
+                               self._update_check_date)
+        self._on_update_checked(result)
+        if self._update_checker is not None:
+            self._update_checker.deleteLater()
+            self._update_checker = None
 
     def _on_update_checked(self, result) -> None:
         if not result:
