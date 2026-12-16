@@ -54,7 +54,7 @@ if (-not $py) {
 Write-Host "Using Python: $py"
 $pyVer = & $py -c "import sys; print('%d.%d.%d' % sys.version_info[:3])"
 if ($LASTEXITCODE -ne 0 -or -not $pyVer) { Fail "could not read the Python version." }
-$pyVer = $pyVer.Trim()
+$pyVer = ($pyVer | Select-Object -Last 1).Trim()
 if ($pyVer -notmatch '^3\.12\.') {
     Fail "Python 3.12 is required to build the portable (found $pyVer). Use the venv from the README."
 }
@@ -122,6 +122,10 @@ New-Item -ItemType Directory (Join-Path $dist "app") -Force | Out-Null
 Copy-Item (Join-Path $root "src\robodrop") $appTarget -Recurse
 Get-ChildItem $appTarget -Recurse -Directory -Filter "__pycache__" |
     Remove-Item -Recurse -Force
+# The icon files are build inputs (launcher/installer), not
+# runtime files; the window icon is drawn in code.
+Remove-Item (Join-Path $appTarget "icon.png") -Force -ErrorAction SilentlyContinue
+Remove-Item (Join-Path $appTarget "icon.ico") -Force -ErrorAction SilentlyContinue
 Copy-Item (Join-Path $root "README.md") (Join-Path $dist "README.md") -Force
 Copy-Item (Join-Path $root "LICENSE") (Join-Path $dist "LICENSE") -Force
 Write-Host "Current src code swapped in."
@@ -139,7 +143,17 @@ if (-not $csc) {
 if (-not $csc) {
     Fail "csc.exe (the C# compiler that ships with Windows) not found."
 }
-$formsDll = Join-Path (Split-Path $csc) "System.Windows.Forms.dll"
+# The Forms reference lives with the .NET Framework compiler;
+# a csc.exe found on PATH (e.g. the .NET SDK's) may not have
+# it beside it, so look in the Framework folders explicitly.
+$formsDll = @(
+    "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\System.Windows.Forms.dll",
+    "$env:WINDIR\Microsoft.NET\Framework\v4.0.30319\System.Windows.Forms.dll",
+    (Join-Path (Split-Path $csc) "System.Windows.Forms.dll")
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $formsDll) {
+    Fail "System.Windows.Forms.dll not found (looked in the .NET Framework folders and next to csc.exe)."
+}
 Write-Host "Compiling RoboDrop.exe with $csc ..."
 & $csc /nologo /target:winexe "/out:$(Join-Path $dist 'RoboDrop.exe')" `
     "/win32icon:$icon" "/reference:$formsDll" (Join-Path $root "launcher.cs")
