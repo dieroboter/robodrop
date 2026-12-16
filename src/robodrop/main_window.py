@@ -5,6 +5,7 @@ import ctypes
 import locale
 import os
 import re
+import subprocess
 import threading
 from datetime import date
 
@@ -618,8 +619,10 @@ class MainWindow(QMainWindow):
 
         command = core.build_command(source, final, move)
         self.log.clear()
-        self.log.append_line(" ".join(
-            f'"{arg}"' if " " in arg else arg for arg in command))
+        # list2cmdline quotes the way Windows does, trailing
+        # backslashes doubled, so the logged command can be
+        # copied into a terminal as-is.
+        self.log.append_line(subprocess.list2cmdline(command))
         self.status_label.setText("Moving..." if move else "Copying...")
         self._cancelled = False
         self._move_running = move
