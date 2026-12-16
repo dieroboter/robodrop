@@ -4,7 +4,7 @@
 
 #define MyAppName "RoboDrop"
 #ifndef MyAppVersion
-  #define MyAppVersion "1.1.2"
+  #define MyAppVersion "1.2.0"
 #endif
 #define MyAppPublisher "dieroboter"
 #define MyAppURL "https://github.com/dieroboter/robodrop"
