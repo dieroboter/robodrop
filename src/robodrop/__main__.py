@@ -13,10 +13,21 @@ def create_window(app):
     screen so smaller displays still get a usable window."""
     window = MainWindow()
     app.setWindowIcon(window.windowIcon())
-    area = app.primaryScreen().availableGeometry()
-    window.resize(min(1920, area.width()), min(1080, area.height()))
-    window.move(max(area.left(), area.left() + (area.width() - window.width()) // 2),
-                max(area.top(), area.top() + (area.height() - window.height()) // 2))
+    screen = app.primaryScreen()
+    if screen is not None:
+        area = screen.availableGeometry()
+        frame_w, frame_h = _frame_size()
+        window.resize(min(1920, area.width() - frame_w),
+                      min(1080, area.height() - frame_h))
+        window.move(
+            max(area.left(),
+                area.left() + (area.width() - window.width()
+                               - frame_w) // 2),
+            max(area.top(),
+                area.top() + (area.height() - window.height()
+                              - frame_h) // 2))
+    else:
+        window.resize(1920, 1080)
     # Windows fills a new window white before Qt's first paint
     # lands, which shows as a pure-white flash. Show the window
     # invisible, let the first paint complete, then reveal it.
@@ -28,6 +39,20 @@ def create_window(app):
     window.setWindowOpacity(1.0)
     QTimer.singleShot(250, lambda: window.setWindowOpacity(1.0))
     return window
+
+
+def _frame_size() -> tuple[int, int]:
+    """(width, height) the window frame adds around the client
+    area, so the restore size can be clamped to fit the screen
+    including its title bar and borders. Zero off Windows,
+    where the window manager handles placement."""
+    try:
+        import ctypes
+        metrics = ctypes.windll.user32.GetSystemMetrics
+        border = metrics(32) + metrics(92)  # CXSIZEFRAME + CXPADDEDBORDER
+        return 2 * border, metrics(4) + 2 * border  # + CYCAPTION
+    except Exception:
+        return 0, 0
 
 
 def main() -> int:

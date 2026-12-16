@@ -34,12 +34,10 @@ def parse_version(text: str) -> tuple[int, ...] | None:
     s = text.strip()
     if s[:1] in ("v", "V"):
         s = s[1:]
-    if not s:
+    parts = s.split(".")
+    if not all(p.isascii() and p.isdigit() for p in parts):
         return None
-    try:
-        return tuple(int(p) for p in s.split("."))
-    except ValueError:
-        return None
+    return tuple(int(p) for p in parts)
 
 
 def is_newer(latest: str, current: str) -> bool:

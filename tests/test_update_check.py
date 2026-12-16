@@ -30,6 +30,8 @@ class VersionTests(unittest.TestCase):
         self.assertEqual(parse_version("1.0"), (1, 0))
         self.assertIsNone(parse_version("beta"))
         self.assertIsNone(parse_version(""))
+        self.assertIsNone(parse_version("-1.0.0"))
+        self.assertIsNone(parse_version("+1.2"))
 
     def test_is_newer(self):
         self.assertTrue(is_newer("1.0.1", "1.0.0"))
