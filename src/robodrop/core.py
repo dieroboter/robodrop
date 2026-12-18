@@ -60,7 +60,7 @@ def normalize_path(path):
     if not cleaned:
         # An environment variable that expands to nothing.
         return ""
-    if re.fullmatch(r"[A-Za-z]:", cleaned):
+    if re.fullmatch(r"(?:\\\\[?.]\\)?[A-Za-z]:", cleaned):
         return cleaned + "\\"
     normalized = mod.normpath(cleaned)
     return normalized
@@ -99,7 +99,7 @@ def _comparison_key(path):
         # sees different drives and the check passes.
         if normalized[:8].upper() == "\\\\?\\UNC\\":
             normalized = "\\\\" + normalized[8:]
-        elif (normalized.startswith("\\\\?\\")
+        elif (normalized[:4] in ("\\\\?\\", "\\\\.\\")
               and len(normalized) >= 6 and normalized[5] == ":"):
             normalized = normalize_path(normalized[4:])
         drive, root, _tail = ntpath.splitroot(normalized)
@@ -173,7 +173,8 @@ def exit_status(code, move):
     """
     verb = "Move" if move else "Copy"
     if code == 0:
-        return True, "Done. Nothing needed copying."
+        return True, (f"Done. Nothing needed "
+                      f"{'moving' if move else 'copying'}.")
     if 1 <= code <= 7:
         return True, f"Done. {verb} finished (robocopy exit code {code})."
     return False, f"Failed. Robocopy exit code {code} - see the log."

@@ -262,8 +262,9 @@ class DropBox(QFrame):
         # Qt enables Paste from clipboard text alone; a folder
         # copied in Explorer has file URLs and no text, so
         # enable it ourselves when a folder is on the clipboard.
-        can_paste = (_folder_from_mime(mime) is not None
-                     or bool(mime.text()))
+        can_paste = mime is not None and (
+            _folder_from_mime(mime) is not None
+            or bool(mime.text()))
         for action in menu.actions():
             if "Paste" in action.text():
                 action.setEnabled(can_paste)
@@ -277,6 +278,8 @@ class DropBox(QFrame):
 
     def paste_from_clipboard(self):
         mime = QApplication.clipboard().mimeData()
+        if mime is None:
+            return False
         if self.handle_drop_mime(mime):
             return True
         if mime.hasText():
@@ -375,6 +378,18 @@ class LogView(QPlainTextEdit):
             return
         bar = self.verticalScrollBar()
         self._follow = value >= bar.maximum() - 4
+
+    def clear(self):
+        # Reset follow explicitly: clearing when scrolled to
+        # the very top emits no valueChanged (the value was
+        # already 0), so _on_scroll would never re-enable it
+        # and the next transfer would not auto-scroll.
+        self._appending = True
+        try:
+            super().clear()
+        finally:
+            self._appending = False
+        self._follow = True
 
     def append_line(self, line):
         follow = self._follow
@@ -594,6 +609,18 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(
                 self, "RoboDrop",
                 f"The source folder does not exist:\n{source}")
+            return
+        # Lexical validation cannot see through a symlink or
+        # directory junction: a destination that resolves
+        # inside the source must be blocked too. realpath
+        # resolves the existing parent chain even when the
+        # final folder does not exist yet.
+        if core.is_same_or_inside(os.path.realpath(final),
+                                  os.path.realpath(source)):
+            QMessageBox.warning(
+                self, "RoboDrop",
+                "The destination is inside the source folder:\n"
+                f"{final}")
             return
         if _is_file(destination) or _is_file(final):
             bad = destination if _is_file(destination) else final

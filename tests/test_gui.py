@@ -115,6 +115,12 @@ class LogScrollTests(unittest.TestCase):
         log.append_line("following again")
         app.processEvents()
         self.assertEqual(bar.value(), bar.maximum())
+        # Clearing while scrolled to the very top must reset
+        # follow for the next transfer.
+        bar.setValue(0)
+        app.processEvents()
+        log.clear()
+        self.assertTrue(log._follow)
         log.close()
 
 

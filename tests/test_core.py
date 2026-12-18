@@ -88,6 +88,13 @@ class ValidateTests(unittest.TestCase):
             r"\\?\unc\server\share\Music\sub",
             r"\\server\share\Music"))
 
+    def test_bare_long_path_drive_keeps_separator(self):
+        self.assertEqual(
+            core.final_destination(r"C:\Music", r"\\?\C:", True),
+            r"\\?\C:\Music")
+        self.assertTrue(core.is_same_or_inside(
+            r"\\.\C:\Music\sub", r"C:\Music"))
+
     def test_literal_percent_folder_name_kept(self):
         # Only a leading variable expands; a mid-path %TEMP%
         # is a literal folder name.
@@ -137,6 +144,10 @@ class ExitStatusTests(unittest.TestCase):
         for code in range(8):
             success, _msg = core.exit_status(code, False)
             self.assertTrue(success, code)
+
+    def test_nothing_needed_wording_matches_move(self):
+        self.assertIn("copying", core.exit_status(0, False)[1])
+        self.assertIn("moving", core.exit_status(0, True)[1])
 
     def test_code_8_and_up_fail(self):
         for code in (8, 16):

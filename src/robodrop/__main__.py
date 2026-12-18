@@ -41,7 +41,8 @@ def create_window(app):
     window.showMaximized()
     app.processEvents()
     window.setWindowOpacity(1.0)
-    QTimer.singleShot(250, lambda: window.setWindowOpacity(1.0))
+    QTimer.singleShot(250, window,
+                      lambda: window.setWindowOpacity(1.0))
     return window
 
 
