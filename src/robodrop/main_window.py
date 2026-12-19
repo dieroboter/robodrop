@@ -79,7 +79,7 @@ def _long_path(path):
     path = core.normalize_path(path)
     if path.startswith("//"):
         path = "\\\\" + path[2:].replace("/", "\\")
-    if path.startswith("\\\\?\\"):
+    if path[:4] in ("\\\\?\\", "\\\\.\\"):
         return path
     if path.startswith("\\\\"):
         return "\\\\?\\UNC\\" + path[2:]
@@ -615,12 +615,13 @@ class MainWindow(QMainWindow):
         # inside the source must be blocked too. realpath
         # resolves the existing parent chain even when the
         # final folder does not exist yet.
-        if core.is_same_or_inside(os.path.realpath(final),
-                                  os.path.realpath(source)):
+        if core.is_same_or_inside(
+                os.path.realpath(_long_path(final)),
+                os.path.realpath(_long_path(source))):
             QMessageBox.warning(
                 self, "RoboDrop",
-                "The destination is inside the source folder:\n"
-                f"{final}")
+                "The destination is the source folder or inside "
+                f"it:\n{final}")
             return
         if _is_file(destination) or _is_file(final):
             bad = destination if _is_file(destination) else final
