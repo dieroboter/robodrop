@@ -265,12 +265,23 @@ class DropBox(QFrame):
         can_paste = mime is not None and (
             _folder_from_mime(mime) is not None
             or bool(mime.text()))
-        # Match Paste by its standard shortcut, not its label:
-        # the label is the one part that could ever be
-        # translated, the shortcut cannot.
+        # Match Paste without its label, the one part that
+        # could ever be translated. Qt sets no shortcut on
+        # the standard menu actions; it appends the shortcut
+        # text after a tab in the label and names the action
+        # "edit-paste", so match on those.
         paste_keys = QKeySequence.keyBindings(QKeySequence.Paste)
+        paste_text = QKeySequence(QKeySequence.Paste).toString(
+            QKeySequence.NativeText)
+        paste_suffix = f"\t{paste_text}" if paste_text else None
         for action in menu.actions():
-            if any(sc in paste_keys for sc in action.shortcuts()):
+            is_paste = (
+                action.objectName() == "edit-paste"
+                or any(sc in paste_keys
+                       for sc in action.shortcuts())
+                or (paste_suffix is not None
+                    and action.text().endswith(paste_suffix)))
+            if is_paste:
                 action.setEnabled(can_paste)
                 action.triggered.disconnect()
                 action.triggered.connect(self._context_paste)

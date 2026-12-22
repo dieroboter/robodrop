@@ -426,9 +426,14 @@ class GeminiReportRegressionTests(unittest.TestCase):
             QApplication.clipboard().setMimeData(mime)
             window = MainWindow()
             menu = window.destination_box._build_path_context_menu()
-            paste = [a for a in menu.actions() if "Paste" in a.text()]
+            paste = [a for a in menu.actions()
+                     if a.objectName() == "edit-paste"]
             self.assertEqual(len(paste), 1)
             self.assertTrue(paste[0].isEnabled())
+            # Enabled is not enough: the action must be
+            # reconnected to the folder-aware paste handler.
+            paste[0].trigger()
+            self.assertEqual(window.destination_box.path(), tmp)
             window.close()
 
     def test_long_path_normalizes_forward_slashes(self):
