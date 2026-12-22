@@ -8,7 +8,7 @@ import ntpath
 import os
 import re
 
-_WINDOWS_PATH = re.compile(r"^(?:[A-Za-z]:(?:[\\/]|$)|\\\\)")
+_WINDOWS_PATH = re.compile(r"^(?:[A-Za-z]:(?:[\\/]|$)|\\\\|//)")
 _LEADING_VAR = re.compile(
     r"^(?:~[^\\/]*|%[^%]+%|\$(?:\{[^}]+\}|[A-Za-z_][A-Za-z0-9_]*))")
 
@@ -60,9 +60,11 @@ def normalize_path(path):
     if not cleaned:
         # An environment variable that expands to nothing.
         return ""
-    if re.fullmatch(r"(?:\\\\[?.]\\)?[A-Za-z]:", cleaned):
-        return cleaned + "\\"
     normalized = mod.normpath(cleaned)
+    # Check after normalizing so forward-slash forms
+    # ("//?/C:") get their root separator too.
+    if re.fullmatch(r"(?:\\\\[?.]\\)?[A-Za-z]:", normalized):
+        return normalized + "\\"
     return normalized
 
 

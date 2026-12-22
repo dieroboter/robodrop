@@ -92,6 +92,9 @@ class ValidateTests(unittest.TestCase):
         self.assertEqual(
             core.final_destination(r"C:\Music", r"\\?\C:", True),
             r"\\?\C:\Music")
+        self.assertEqual(
+            core.final_destination(r"C:\Music", "//?/C:", True),
+            r"\\?\C:\Music")
         self.assertTrue(core.is_same_or_inside(
             r"\\.\C:\Music\sub", r"C:\Music"))
 

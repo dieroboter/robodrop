@@ -265,11 +265,16 @@ class DropBox(QFrame):
         can_paste = mime is not None and (
             _folder_from_mime(mime) is not None
             or bool(mime.text()))
+        # Match Paste by its standard shortcut, not its label:
+        # the label is the one part that could ever be
+        # translated, the shortcut cannot.
+        paste_keys = QKeySequence.keyBindings(QKeySequence.Paste)
         for action in menu.actions():
-            if "Paste" in action.text():
+            if any(sc in paste_keys for sc in action.shortcuts()):
                 action.setEnabled(can_paste)
                 action.triggered.disconnect()
                 action.triggered.connect(self._context_paste)
+                break
         return menu
 
     def _path_context_menu(self, pos):
